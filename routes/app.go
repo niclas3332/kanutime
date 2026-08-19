@@ -24,10 +24,28 @@ const (
 	appShellMarker = "<!--wakapi:head-->"
 	// appAssetBase is where the SPA's hashed chunks live, relative to the deployment base path.
 	appAssetBase = "/assets/app/"
-	// appMountPrefix stages the SPA next to the legacy pages while both exist. It becomes
-	// "" at cutover, when the legacy handlers are removed and the SPA claims the real paths.
+	// appMountPrefix is where the SPA lives. It becomes "" at the final cutover, when the
+	// legacy handlers and templates are deleted and the app claims the real paths outright.
 	appMountPrefix = "/app"
 )
+
+// legacyPagePaths are the urls the server-rendered UI used to answer.
+//
+// They now redirect into the app. The old handlers and templates are still in the
+// repository and are simply not registered any more - re-enabling them is one line per
+// handler in main.go - so this is a routing change, not a removal.
+//
+// Keeping the redirect here rather than editing every caller is deliberate: login,
+// signup, the landing page, the password reset and every Stripe return build their
+// target as basePath + "/summary" or "/settings" in a dozen places. Pointing those at
+// the app individually would mean finding all of them and missing one; letting the old
+// path redirect means none of them can be wrong.
+var legacyPagePaths = []string{
+	"/summary",
+	"/projects",
+	"/settings",
+	"/leaderboard",
+}
 
 var errShellMarkerMissing = errors.New("spa shell is missing the " + appShellMarker + " marker")
 
@@ -107,6 +125,34 @@ func (h *AppHandler) RegisterRoutes(router chi.Router) {
 	staged.Get("/", http.RedirectHandler(h.appBase()+"/summary", http.StatusFound).ServeHTTP)
 
 	router.Mount(appMountPrefix, staged)
+
+	h.registerLegacyRedirects(router)
+}
+
+// registerLegacyRedirects points the old server-rendered urls at the app.
+//
+// 302 rather than 301: a permanent redirect is cached by the browser until it is
+// cleared, which would make going back to the old pages impossible to test. This
+// becomes 301 at the final cutover.
+func (h *AppHandler) registerLegacyRedirects(router chi.Router) {
+	for _, path := range legacyPagePaths {
+		// Both the path itself and anything below it, so a bookmarked sub-path lands in
+		// the right place rather than on a 404.
+		router.Get(path, h.RedirectToApp)
+		router.Get(path+"/*", h.RedirectToApp)
+	}
+}
+
+// RedirectToApp sends a legacy url to its counterpart in the app, keeping the query
+// string so a shared link with a range or a filter still means the same thing.
+func (h *AppHandler) RedirectToApp(w http.ResponseWriter, r *http.Request) {
+	// r.URL.Path never contains base_path - the reverse proxy strips it before we see
+	// it - so the app base has to supply it again.
+	target := h.appBase() + r.URL.Path
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, target, http.StatusFound)
 }
 
 // appBase is the url prefix the client-side router lives under.

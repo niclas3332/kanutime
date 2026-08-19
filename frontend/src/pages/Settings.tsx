@@ -27,6 +27,30 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'danger', label: 'Danger zone' },
 ]
 
+/**
+ * Fragments the server-rendered settings page used for its tabs.
+ *
+ * Links built against it still exist - the Stripe return url, the leaderboard's opt-in
+ * hint, the old menu. A fragment never reaches the server, so the redirect that sends
+ * /settings here cannot translate it; this is where those links keep working. Two of
+ * them were spelled differently from the tab ids, which is why this is a map and not a
+ * pass-through.
+ */
+const LEGACY_HASH_TABS: Record<string, TabId> = {
+  account: 'account',
+  data: 'data',
+  permissions: 'permissions',
+  integrations: 'integrations',
+  api_keys: 'api-keys',
+  subscription: 'subscription',
+  danger_zone: 'danger',
+}
+
+function tabFromLegacyHash(): TabId | null {
+  if (typeof window === 'undefined') return null
+  return LEGACY_HASH_TABS[window.location.hash.replace('#', '')] ?? null
+}
+
 export function SettingsPage() {
   const [search, setSearch] = useSearchParams()
   const settingsQuery = useSettings()
@@ -40,7 +64,7 @@ export function SettingsPage() {
     return true
   })
 
-  const requested = search.get('tab') as TabId | null
+  const requested = (search.get('tab') ?? tabFromLegacyHash()) as TabId | null
   const active: TabId = tabs.some((tab) => tab.id === requested) ? requested! : 'account'
 
   function selectTab(id: TabId) {

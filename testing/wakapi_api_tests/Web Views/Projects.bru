@@ -11,5 +11,12 @@ get {
 }
 
 assert {
-  res.body: contains </html>
+  res.status: eq 302
+  res.headers.location: endsWith /app/projects
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
 }

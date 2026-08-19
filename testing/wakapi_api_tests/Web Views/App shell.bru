@@ -1,0 +1,30 @@
+meta {
+  name: App shell
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{BASE_URL}}/app/summary
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{WRITEUSER_TOKEN}}
+}
+
+# The shell carries a per-request head block (base href, server config), so it must
+# never be cached. An unbuilt frontend answers 503, which this would catch too.
+assert {
+  res.status: eq 200
+  res.body: contains id="app"
+  res.headers['cache-control']: contains no-store
+  res.headers['content-type']: startsWith text/html
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+}

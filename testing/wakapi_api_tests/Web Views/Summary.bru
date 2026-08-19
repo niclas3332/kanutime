@@ -14,7 +14,15 @@ auth:bearer {
   token: {{WRITEUSER_TOKEN}}
 }
 
+# The old url is now a redirect into the app. Asserted without following it, so this
+# proves the redirect itself rather than whatever happens to be at the other end.
 assert {
-  res.body: contains </html>
-  res.body: contains <span class="text-sm">Logout</span>
+  res.status: eq 302
+  res.headers.location: endsWith /app/summary
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
 }
