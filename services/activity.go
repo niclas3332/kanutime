@@ -102,9 +102,13 @@ func (s *ActivityService) getChartPastYear(user *models.User, opts ChartOptions)
 	// A single-project filter that selects only its own entity type can be served from
 	// the pre-generated daily summaries, so a project chart costs about the same as the
 	// overall one instead of recomputing a year of heartbeats.
-	var filters *models.Filters
-	if opts.Project != "" {
-		filters = models.NewFiltersWith(models.SummaryProject, opts.Project).WithSelectFilteredOnly()
+	// The filter is built per day: Aliased writes resolved aliases into it, and the days
+	// are fetched in parallel, so a shared one is a concurrent map write.
+	newFilters := func() *models.Filters {
+		if opts.Project == "" {
+			return nil
+		}
+		return models.NewFiltersWith(models.SummaryProject, opts.Project).WithSelectFilteredOnly()
 	}
 
 	intervals := utils.SplitRangeByDays(from, to)
@@ -119,7 +123,7 @@ func (s *ActivityService) getChartPastYear(user *models.User, opts ChartOptions)
 		interval := interval
 
 		wp.Submit(func() {
-			summary, err := s.summaryService.Aliased(interval[0], interval[1], user, s.summaryService.Retrieve, filters, nil, false)
+			summary, err := s.summaryService.Aliased(interval[0], interval[1], user, s.summaryService.Retrieve, newFilters(), nil, false)
 			if err != nil {
 				config.Log().Warn("failed to retrieve summary for activity chart", "userID", user.ID, "from", from, "to", to)
 				summary = models.NewEmptySummary()

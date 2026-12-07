@@ -1,11 +1,57 @@
 package services
 
 import (
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"github.com/muety/wakapi/config"
+	"github.com/muety/wakapi/mocks"
+	"github.com/muety/wakapi/models"
 )
+
+// The project chart fetches every day in parallel. Aliased resolves aliases into the
+// filter it is given, which writes to the filter's maps, so one filter shared by all
+// days crashed the server with "concurrent map writes". Every day needs its own.
+func TestActivityService_ProjectChartGivesEveryDayItsOwnFilter(t *testing.T) {
+	config.Set(config.Empty())
+	user := &models.User{ID: "alice", Location: "UTC"}
+
+	var mu sync.Mutex
+	var recorded []*models.Filters
+
+	summaryMock := new(mocks.SummaryServiceMock)
+	summaryMock.On("Aliased", mock.Anything, mock.Anything, user, mock.Anything, mock.Anything, mock.Anything, false).
+		Run(func(args mock.Arguments) {
+			mu.Lock()
+			defer mu.Unlock()
+			recorded = append(recorded, args.Get(4).(*models.Filters))
+		}).
+		Return(models.NewEmptySummary(), nil)
+
+	branding := mocks.NewStaticBrandingServiceMock(&models.Branding{
+		ActivityColorMinDark: "#242B3A", ActivityColorMaxDark: "#047857",
+		ActivityColorMinLight: "#DCE3E1", ActivityColorMaxLight: "#047857",
+	})
+
+	sut := NewActivityService(summaryMock, branding)
+	_, err := sut.GetChart(user, ChartOptions{Interval: models.IntervalPast12Months, Project: "wakapi", SkipCache: true})
+	require.NoError(t, err)
+
+	require.NotEmpty(t, recorded)
+	distinct := map[*models.Filters]bool{}
+	for _, filters := range recorded {
+		require.NotNil(t, filters)
+		distinct[filters] = true
+		assert.Equal(t, models.OrFilter{"wakapi"}, filters.Project)
+		assert.True(t, filters.SelectFilteredOnly)
+	}
+	assert.Len(t, distinct, len(recorded), "every day must get its own filter")
+}
 
 func TestActivityLevels_NoActivityStaysAtZero(t *testing.T) {
 	levels := activityLevels([]time.Duration{0, 0, 0})
