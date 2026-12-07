@@ -14,11 +14,11 @@ import (
 	"github.com/alitto/pond/v2"
 	"github.com/duke-git/lancet/v2/condition"
 	"github.com/duke-git/lancet/v2/datetime"
+	"github.com/jellydator/ttlcache/v3"
 	"github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/helpers"
 	"github.com/muety/wakapi/models"
 	"github.com/muety/wakapi/utils"
-	"github.com/patrickmn/go-cache"
 )
 
 const (
@@ -51,15 +51,21 @@ type ChartOptions struct {
 
 type ActivityService struct {
 	config         *config.Config
-	cache          *cache.Cache
+	cache          *ttlcache.Cache[string, string]
 	summaryService ISummaryService
 	brandingSrvc   IBrandingService
 }
 
 func NewActivityService(summaryService ISummaryService, brandingService IBrandingService) *ActivityService {
+	c := ttlcache.New[string, string](
+		ttlcache.WithTTL[string, string](6*time.Hour),
+		ttlcache.WithDisableTouchOnHit[string, string](),
+	)
+	go c.Start()
+
 	return &ActivityService{
 		config:         config.Get(),
-		cache:          cache.New(6*time.Hour, 6*time.Hour),
+		cache:          c,
 		summaryService: summaryService,
 		brandingSrvc:   brandingService,
 	}
@@ -69,15 +75,15 @@ func NewActivityService(summaryService ISummaryService, brandingService IBrandin
 // Please note: currently, only yearly charts ("last_12_months") are supported. However, we could fairly easily restructure this to support dynamic intervals.
 func (s *ActivityService) GetChart(user *models.User, opts ChartOptions) (string, error) {
 	cacheKey := fmt.Sprintf("chart_%s_%s_%s_%v_%v_%d", user.ID, (*opts.Interval)[0], opts.Project, opts.DarkTheme, opts.HideAttribution, s.brandingSrvc.Revision())
-	if result, found := s.cache.Get(cacheKey); found && !opts.SkipCache {
-		return result.(string), nil
+	if item := s.cache.Get(cacheKey); item != nil && !opts.SkipCache {
+		return item.Value(), nil
 	}
 
 	switch opts.Interval {
 	case models.IntervalPast12Months:
 		chart, err := s.getChartPastYear(user, opts)
 		if err == nil {
-			s.cache.SetDefault(cacheKey, chart) // TODO: cache compressed?
+			s.cache.Set(cacheKey, chart, ttlcache.DefaultTTL) // TODO: cache compressed?
 		}
 		return chart, err
 	default:

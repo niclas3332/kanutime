@@ -9,6 +9,7 @@ server:
   listen_socket:                      # set to '-' to disable unix sockets
   listen_socket_mode: 0666            # permission mode to create unix socket with
   log_format: text                    # format for structured logging (text or json)
+  log_query_strings: true             # whether to include URL query strings in request logs (sensitive params are always redacted regardless)
   timeout_sec: 30                     # request timeout
   tls_cert_path:                      # leave blank to not use https
   tls_key_path:                       # leave blank to not use https
@@ -31,7 +32,7 @@ app:
   import_max_rate: 24                                       # minimum hours to pass after a successful data import by a user before attempting a new one
   import_batch_size: 50                                     # maximum number of heartbeats to insert into the database within one transaction
   import_hosts_whitelist: []                                # list of whitelisted hostnames for data import (wildcards allowed, empty list means allow all)
-  heartbeat_max_age: '4320h'                                # maximum acceptable age of a heartbeat (see https://pkg.go.dev/time#ParseDuration)
+  heartbeat_max_age: '168h'                                 # maximum acceptable age of a heartbeat (see https://pkg.go.dev/time#ParseDuration)
   data_retention_months: -1                                 # maximum retention period on months for user data (heartbeats) (-1 for infinity)
   max_inactive_months: 12                                   # maximum months of inactivity before deleting user accounts
   warm_caches: true                                         # whether to run some initial cache warming upon startup
@@ -122,7 +123,7 @@ security:
   signup_max_rate: 5/1h                     # signup endpoint rate limit pattern
   login_max_rate: 10/1m                     # login endpoint rate limit pattern
   password_reset_max_rate: 5/1h             # password reset endpoint rate limit pattern
-  oidc:                                     # list of openid connect providers available for user signup and login, see https://github.com/muety/wakapi/wiki/OpenID-Connect-login-(SSO)
+  oidc:                                     # list of openid connect providers available for user signup and login, see https://github.com/muety/wakapi/wiki/OpenID-Connect-login-(SSO) (provider names are case-insensitive)
 
 sentry:
   dsn:                                # leave blank to disable sentry integration

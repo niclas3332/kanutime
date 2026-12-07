@@ -18,8 +18,8 @@ import (
 	"encoding/gob"
 	"log/slog"
 	"net/url"
+	"uuid"
 
-	"github.com/gofrs/uuid/v5"
 	"github.com/gorilla/securecookie"
 	"github.com/jinzhu/configor"
 	"github.com/muety/wakapi/data"
@@ -213,6 +213,7 @@ type serverConfig struct {
 	ListenSocketMode uint32   `yaml:"listen_socket_mode" default:"0666" env:"WAKAPI_LISTEN_SOCKET_MODE"`
 	TimeoutSec       int      `yaml:"timeout_sec" default:"30" env:"WAKAPI_TIMEOUT_SEC"`
 	LogFormat        string   `yaml:"log_format" default:"text" env:"WAKAPI_LOG_FORMAT"`
+	LogQueryStrings  bool     `yaml:"log_query_strings" default:"true" env:"WAKAPI_LOG_QUERY_STRINGS"`
 	BasePath         string   `yaml:"base_path" default:"/" env:"WAKAPI_BASE_PATH"`
 	PublicUrl        string   `yaml:"public_url" default:"http://localhost:3000" env:"WAKAPI_PUBLIC_URL"`
 	PublicNetUrl     *url.URL `yaml:"-"`
@@ -326,7 +327,7 @@ func (c *Config) createCookie(name, value, path string, maxAge int) *http.Cookie
 		path = "/"
 	}
 
-	return &http.Cookie{
+	cookie := &http.Cookie{
 		Name:     name,
 		Value:    value,
 		Path:     path,
@@ -335,6 +336,14 @@ func (c *Config) createCookie(name, value, path string, maxAge int) *http.Cookie
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	}
+
+	if maxAge > 0 {
+		cookie.Expires = time.Now().Add(time.Duration(maxAge) * time.Second)
+	} else if maxAge < 0 {
+		cookie.Expires = time.Unix(0, 0)
+	}
+
+	return cookie
 }
 
 func (c *Config) IsDev() bool {
@@ -572,15 +581,7 @@ func IsDev(env string) bool {
 }
 
 func readColors() map[string]map[string]string {
-	// Read language colors
-	// Source:
-	// - https://raw.githubusercontent.com/ozh/github-colors/master/colors.json
-	// - https://wakatime.com/colors/operating_systems
-	// - https://wakatime.com/colors/editors
-	// Extracted from Wakatime website with XPath (see below) and did a bit of regex magic after.
-	// - $x('//span[@class="editor-icon tip"]/@data-original-title').map(e => e.nodeValue)
-	// - $x('//span[@class="editor-icon tip"]/div[1]/text()').map(e => e.nodeValue)
-
+	// see scripts/convert_colors.py
 	raw := data.ColorsFile
 	if IsDev(env) {
 		if _, err := os.Stat(colorsFile); err == nil {
@@ -598,7 +599,7 @@ func readColors() map[string]map[string]string {
 	return colors
 }
 
-func resolveDbDialect(dbType string) string {
+func ResolveDbDialect(dbType string) string {
 	if dbType == "cockroach" {
 		return "postgres"
 	}
@@ -616,6 +617,9 @@ func Set(config *Config) {
 }
 
 func Get() *Config {
+	if cfg == nil {
+		cfg = Empty()
+	}
 	return cfg
 }
 
@@ -638,9 +642,9 @@ func Load(configFlag string, version string) *Config {
 		config.Version = "v" + config.Version
 	}
 
-	config.InstanceId = uuid.Must(uuid.NewV4()).String()
+	config.InstanceId = uuid.NewV4().String()
 	config.App.Colors = readColors()
-	config.Db.Dialect = resolveDbDialect(config.Db.Type)
+	config.Db.Dialect = ResolveDbDialect(config.Db.Type)
 	if config.Db.Type == "cockroach" {
 		slog.Warn("cockroach is not officially supported, it is strongly recommended to migrate to postgres instead")
 	}
@@ -797,6 +801,12 @@ func BeginningOfWakatime() time.Time {
 
 func initOpenIDConnect(config *Config) {
 	// openid connect
+	for i := range config.Security.OidcProviders {
+		if name := strings.ToLower(config.Security.OidcProviders[i].Name); name != config.Security.OidcProviders[i].Name {
+			slog.Warn("oidc provider name is not lowercase, normalizing it", "provider", config.Security.OidcProviders[i].Name, "normalized", name)
+			config.Security.OidcProviders[i].Name = name
+		}
+	}
 	for _, c := range config.Security.OidcProviders {
 		RegisterOidcProvider(&c)
 		slog.Info("registered openid connect provider", "provider", c.Name)
@@ -804,6 +814,11 @@ func initOpenIDConnect(config *Config) {
 }
 
 func InitWebAuthn(config *Config) {
+	if config.Security.DisableWebAuthn {
+		slog.Info("webauthn is disabled, skipping initialization")
+		return
+	}
+
 	gob.Register(&webauthn.SessionData{})
 
 	parsedURL, err := url.Parse(config.Server.PublicUrl)

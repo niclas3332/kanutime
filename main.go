@@ -206,7 +206,7 @@ func main() {
 	reportService = services.NewReportService(summaryService, userService, mailService)
 	activityService = services.NewActivityService(summaryService, brandingService)
 	diagnosticsService = services.NewDiagnosticsService(diagnosticsRepository)
-	housekeepingService = services.NewHousekeepingService(userService, heartbeatService, projectService, summaryService, aliasRepository) // can pass any repo here
+	housekeepingService = services.NewHousekeepingService(userService, heartbeatService, durationService, projectService, summaryService, aliasRepository) // can pass any repo here
 	miscService = services.NewMiscService(userService, heartbeatService, summaryService, keyValueService, mailService)
 	webAuthnService = services.NewWebAuthnService(webAuthnRepository)
 
@@ -309,7 +309,7 @@ func main() {
 			"/service-worker.js",
 			"/api/health",
 			"/api/avatar",
-		}),
+		}, config.Server.LogQueryStrings),
 	)
 	if config.Sentry.Dsn != "" {
 		router.Use(middlewares.NewSentryMiddleware())
@@ -325,7 +325,7 @@ func main() {
 	// the plugin-facing api routes must not get - wakatime-cli knows nothing about it.
 	// Scoping the middleware to this sub router is what keeps them apart.
 	uiApiRouter := chi.NewRouter()
-	uiAuthMiddleware := middlewares.NewAuthenticateMiddleware(userService)
+	uiAuthMiddleware := uiRoutes.NewAuthMiddleware(userService)
 	if config.App.LeaderboardEnabled && !config.App.LeaderboardRequireAuth {
 		uiAuthMiddleware = uiAuthMiddleware.WithOptionalFor("/api/ui/leaderboard")
 	}

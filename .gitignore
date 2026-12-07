@@ -23,6 +23,9 @@ scripts/mysql_to_*.yml
 *.db-shm
 *.db-wal
 *.db*.gz
+**/__pycache__
+go.work
+go.work.sum
 wakapi.yml
 
 # frontend (react spa)

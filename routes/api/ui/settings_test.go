@@ -180,6 +180,19 @@ func TestSettings_LanguageMappingExtensionIsNormalized(t *testing.T) {
 	assert.Equal(t, "rb", captured.Extension)
 }
 
+// WakaTime answers an invalid key with a redirect (muety/wakapi#986). The client does not
+// follow redirects, so a 3xx must count as a rejected key, not as success.
+func TestSettings_WakatimeKeyRedirectIsRejected(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/login", http.StatusFound)
+	}))
+	defer server.Close()
+
+	sut := NewSettingsHandler(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+
+	assert.False(t, sut.validateWakatimeKey("some-key", server.URL))
+}
+
 // Only one regeneration per user may run at a time; a second request is a conflict,
 // not a silent no-op.
 func TestSettings_RegenerationIsLockedPerUser(t *testing.T) {

@@ -99,7 +99,8 @@ func (h *Heartbeat) IsAI() bool {
 	return strings.EqualFold(h.Category, AICategory)
 }
 
-// AIModel returns the model name and version behind an AI heartbeat.
+// EditorAsAIModel returns the model name and version behind an AI heartbeat.
+// Renamed from AIModel during the upstream merge, which added an AIModel field.
 //
 // The name is the editor column. For AI heartbeats that is the model, because the user
 // agent is positional and the ingestion parser already picks that position out:
@@ -116,7 +117,7 @@ func (h *Heartbeat) IsAI() bool {
 // all (a JetBrains IDE sending its own AI usage, say). For those the editor is the IDE,
 // so that is what shows up as the model. It carries no price, which is the honest
 // answer - the heartbeat genuinely does not say which model ran.
-func (h *Heartbeat) AIModel() (model string, version string) {
+func (h *Heartbeat) EditorAsAIModel() (model string, version string) {
 	model = strings.ToLower(strings.TrimSpace(h.Editor))
 	if model == "" {
 		return "", ""

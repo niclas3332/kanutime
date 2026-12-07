@@ -74,7 +74,12 @@ func NewSettingsHandler(
 		apiKeySrvc:          apiKeyService,
 		webAuthnSrvc:        webAuthnService,
 		brandingSrvc:        brandingService,
-		httpClient:          &http.Client{Timeout: 10 * time.Second},
+		httpClient: &http.Client{
+			Timeout: 10 * time.Second,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return http.ErrUseLastResponse // forbid following redirects, same as the legacy settings handler
+			},
+		},
 	}
 }
 

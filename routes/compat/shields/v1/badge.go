@@ -10,11 +10,11 @@ import (
 	"github.com/muety/wakapi/models/types"
 	routeutils "github.com/muety/wakapi/routes/utils"
 
+	"github.com/jellydator/ttlcache/v3"
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/models"
 	v1 "github.com/muety/wakapi/models/compat/shields/v1"
 	"github.com/muety/wakapi/services"
-	"github.com/patrickmn/go-cache"
 )
 
 type BadgeHandler struct {
@@ -22,15 +22,21 @@ type BadgeHandler struct {
 	userSrvc     services.IUserService
 	summarySrvc  services.ISummaryService
 	brandingSrvc services.IBrandingService
-	cache        *cache.Cache
+	cache        *ttlcache.Cache[string, *v1.BadgeData]
 }
 
 func NewBadgeHandler(summaryService services.ISummaryService, userService services.IUserService, brandingService services.IBrandingService) *BadgeHandler {
+	cache := ttlcache.New[string, *v1.BadgeData](
+		ttlcache.WithTTL[string, *v1.BadgeData](time.Hour),
+		ttlcache.WithDisableTouchOnHit[string, *v1.BadgeData](),
+	)
+	go cache.Start()
+
 	return &BadgeHandler{
 		summarySrvc:  summaryService,
 		userSrvc:     userService,
 		brandingSrvc: brandingService,
-		cache:        cache.New(time.Hour, time.Hour),
+		cache:        cache,
 		config:       conf.Get(),
 	}
 }
@@ -69,8 +75,8 @@ func (h *BadgeHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// instance branding on every request, so an admin's change shows up right away
 	// instead of waiting out the cache.
 	cacheKey := fmt.Sprintf("%s_%v_%s", user.ID, *interval.Key, filters.Hash())
-	if cacheResult, ok := h.cache.Get(cacheKey); ok {
-		cached := *(cacheResult.(*v1.BadgeData))
+	if cacheItem := h.cache.Get(cacheKey); cacheItem != nil {
+		cached := *cacheItem.Value()
 		branding := h.brandingSrvc.Get()
 		cached.Label, cached.Color = branding.BadgeLabel, branding.BadgeColor
 		helpers.RespondJSON(w, r, http.StatusOK, &cached)
@@ -92,7 +98,7 @@ func (h *BadgeHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 
 	vm := v1.NewBadgeDataFrom(summary, h.brandingSrvc.Get())
-	h.cache.SetDefault(cacheKey, vm)
+	h.cache.Set(cacheKey, vm, ttlcache.DefaultTTL)
 	helpers.RespondJSON(w, r, http.StatusOK, vm)
 }
 

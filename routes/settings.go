@@ -9,20 +9,22 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+	"uuid"
 
 	"github.com/duke-git/lancet/v2/condition"
 	datastructure "github.com/duke-git/lancet/v2/datastructure/set"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
-	"github.com/gofrs/uuid/v5"
 	"github.com/gorilla/schema"
 
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/helpers"
 	"github.com/muety/wakapi/middlewares"
 	"github.com/muety/wakapi/models"
+	"github.com/muety/wakapi/models/types"
 	"github.com/muety/wakapi/models/view"
 	routeutils "github.com/muety/wakapi/routes/utils"
 	"github.com/muety/wakapi/services"
@@ -33,22 +35,23 @@ import (
 const criticalError = "a critical error has occurred, sorry"
 
 type SettingsHandler struct {
-	config              *conf.Config
-	userSrvc            services.IUserService
-	summarySrvc         services.ISummaryService
-	heartbeatSrvc       services.IHeartbeatService
-	durationSrvc        services.IDurationService
-	aliasSrvc           services.IAliasService
-	aggregationSrvc     services.IAggregationService
-	languageMappingSrvc services.ILanguageMappingService
-	projectLabelSrvc    services.IProjectLabelService
-	keyValueSrvc        services.IKeyValueService
-	mailSrvc            services.IMailService
-	apiKeySrvc          services.IApiKeyService
-	WebAuthnSrvc        services.IWebAuthnService
-	brandingSrvc        services.IBrandingService
-	httpClient          *http.Client
-	aggregationLocks    map[string]bool
+	config                *conf.Config
+	userSrvc              services.IUserService
+	summarySrvc           services.ISummaryService
+	heartbeatSrvc         services.IHeartbeatService
+	durationSrvc          services.IDurationService
+	aliasSrvc             services.IAliasService
+	aggregationSrvc       services.IAggregationService
+	languageMappingSrvc   services.ILanguageMappingService
+	projectLabelSrvc      services.IProjectLabelService
+	keyValueSrvc          services.IKeyValueService
+	mailSrvc              services.IMailService
+	apiKeySrvc            services.IApiKeyService
+	WebAuthnSrvc          services.IWebAuthnService
+	brandingSrvc          services.IBrandingService
+	httpClient            *http.Client
+	aggregationLocks      map[string]bool
+	aggregationLocksMutex sync.RWMutex
 }
 
 type action func(w http.ResponseWriter, r *http.Request) actionResult
@@ -94,15 +97,20 @@ func NewSettingsHandler(
 		apiKeySrvc:          apiKeyService,
 		WebAuthnSrvc:        webAuthnService,
 		brandingSrvc:        brandingService,
-		httpClient:          &http.Client{Timeout: 10 * time.Second},
-		aggregationLocks:    make(map[string]bool),
+		httpClient: &http.Client{
+			Timeout: 10 * time.Second,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return http.ErrUseLastResponse // forbid following redirects
+			},
+		},
+		aggregationLocks: make(map[string]bool),
 	}
 }
 
 func (h *SettingsHandler) RegisterRoutes(router chi.Router) {
 	r := chi.NewRouter()
 	r.Use(
-		middlewares.NewAuthenticateMiddleware(h.userSrvc).
+		middlewares.NewWebAuthenticateMiddleware(h.userSrvc).
 			WithRedirectTarget(defaultErrorRedirectTarget()).
 			WithRedirectErrorMessage("unauthorized").Handler,
 	)
@@ -228,6 +236,10 @@ func (h *SettingsHandler) GetWebAuthnOptions(w http.ResponseWriter, r *http.Requ
 	if h.config.IsDev() {
 		loadTemplates()
 	}
+	if h.config.Security.DisableWebAuthn {
+		routeutils.RespondJSONError(w, http.StatusForbidden, "webauthn is disabled on this server")
+		return
+	}
 	user := middlewares.GetPrincipal(r)
 	if user.AuthType != "local" {
 		routeutils.RespondJSONError(w, http.StatusBadRequest, "webauthn is only available for local users")
@@ -280,6 +292,10 @@ func (h *SettingsHandler) actionUpdateUser(w http.ResponseWriter, r *http.Reques
 		return actionResult{http.StatusBadRequest, "", "cannot unset email while subscription is active", nil}
 	}
 
+	oldLoc := condition.Ternary(user.Location == "", "Local", user.Location)
+	newLoc := condition.Ternary(payload.Location == "", "Local", payload.Location)
+	tzChanged := oldLoc != newLoc
+
 	user.Email = payload.Email
 	user.Location = payload.Location
 	user.StartOfWeek = payload.StartOfWeek
@@ -291,6 +307,21 @@ func (h *SettingsHandler) actionUpdateUser(w http.ResponseWriter, r *http.Reques
 			return actionResult{http.StatusBadRequest, "", "got invalid user data (email already taken?)", nil}
 		}
 		return actionResult{http.StatusInternalServerError, "", conf.ErrInternalServerError, nil}
+	}
+
+	if tzChanged { // existing summaries are aligned to the old time zone's day boundaries, so they need to be regenerated
+		if !h.tryLockAggregation(user.ID) {
+			return actionResult{http.StatusOK, "user updated successfully, please regenerate your summaries manually", "", nil}
+		}
+
+		go func(user *models.User, r *http.Request) {
+			defer h.toggleAggregationLock(user.ID, false)
+			if err := h.regenerateSummaries(user); err != nil {
+				conf.Log().Request(r).Error("failed to regenerate summaries after time zone change", "userID", user.ID, "error", err)
+			}
+		}(user, r)
+
+		return actionResult{http.StatusAccepted, "user updated successfully, your summaries are being regenerated to match your new time zone - this may take up to a couple of minutes", "", nil}
 	}
 
 	return actionResult{http.StatusOK, "user updated successfully", "", nil}
@@ -411,10 +442,6 @@ func (h *SettingsHandler) actionUpdateExcludeUnknownProjects(w http.ResponseWrit
 	user := middlewares.GetPrincipal(r)
 	defer h.userSrvc.FlushCache()
 
-	if h.isAggregationLocked(user.ID) {
-		return actionResult{http.StatusConflict, "", "summary regeneration already in progress, please wait", nil}
-	}
-
 	user.ExcludeUnknownProjects, err = strconv.ParseBool(r.PostFormValue("exclude_unknown_projects"))
 
 	if err != nil {
@@ -424,8 +451,11 @@ func (h *SettingsHandler) actionUpdateExcludeUnknownProjects(w http.ResponseWrit
 		return actionResult{http.StatusInternalServerError, "", "internal sever error", nil}
 	}
 
+	if !h.tryLockAggregation(user.ID) {
+		return actionResult{http.StatusConflict, "", "summary regeneration already in progress, please wait", nil}
+	}
+
 	go func(user *models.User, r *http.Request) {
-		h.toggleAggregationLock(user.ID, true)
 		defer h.toggleAggregationLock(user.ID, false)
 		if err := h.regenerateSummaries(user); err != nil {
 			conf.Log().Request(r).Error("failed to regenerate summaries for user", "userID", user.ID, "error", err)
@@ -778,7 +808,16 @@ func (h *SettingsHandler) actionImportWakatime(w http.ResponseWriter, r *http.Re
 		countAfter, _ := h.heartbeatSrvc.CountByUser(user)
 		slog.Info("downloaded heartbeats for user", "count", count, "userID", user.ID, "importedCount", countAfter-countBefore)
 
-		h.regenerateSummaries(user)
+		if h.tryLockAggregation(user.ID) {
+			func(user *models.User, r *http.Request) {
+				defer h.toggleAggregationLock(user.ID, false)
+				if err := h.regenerateSummaries(user); err != nil {
+					conf.Log().Request(r).Error("failed to regenerate summaries for user", "userID", user.ID, "error", err)
+				}
+			}(user, r)
+		} else {
+			conf.Log().Request(r).Warn("summary regeneration already in progress after import", "userID", user.ID)
+		}
 
 		if !user.HasData {
 			user.HasData = true
@@ -811,12 +850,11 @@ func (h *SettingsHandler) actionRegenerateSummaries(w http.ResponseWriter, r *ht
 
 	user := middlewares.GetPrincipal(r)
 
-	if h.isAggregationLocked(user.ID) {
+	if !h.tryLockAggregation(user.ID) {
 		return actionResult{http.StatusConflict, "", "summary regeneration already in progress, please wait", nil}
 	}
 
 	go func(user *models.User, r *http.Request) {
-		h.toggleAggregationLock(user.ID, true)
 		defer h.toggleAggregationLock(user.ID, false)
 		if err := h.regenerateSummaries(user); err != nil {
 			conf.Log().Request(r).Error("failed to regenerate summaries for user", "userID", user.ID, "error", err)
@@ -834,8 +872,13 @@ func (h *SettingsHandler) actionClearData(w http.ResponseWriter, r *http.Request
 	user := middlewares.GetPrincipal(r)
 	slog.Info("user requested to delete all data", "userID", user.ID)
 
+	if !h.tryLockAggregation(user.ID) { // simply misuse the aggregation locking for data deletion as well
+		return actionResult{http.StatusConflict, "", "data deletion for this user is already in progress, try again later", nil}
+	}
+
 	go func(user *models.User, r *http.Request) {
 		slog.Info("deleting summaries for user", "userID", user.ID)
+		defer h.toggleAggregationLock(user.ID, false)
 		if err := h.summarySrvc.DeleteByUser(user.ID); err != nil {
 			conf.Log().Request(r).Error("failed to clear summaries", "error", err)
 		}
@@ -882,7 +925,7 @@ func (h *SettingsHandler) actionGenerateInvite(w http.ResponseWriter, r *http.Re
 	}
 
 	user := middlewares.GetPrincipal(r)
-	inviteCode := uuid.Must(uuid.NewV4()).String()[0:8]
+	inviteCode := uuid.NewV4().String()[0:8]
 
 	if err := h.keyValueSrvc.PutString(&models.KeyStringValue{
 		Key:   fmt.Sprintf("%s_%s", conf.KeyInviteCode, inviteCode),
@@ -928,7 +971,15 @@ func (h *SettingsHandler) validateWakatimeKey(apiKey string, baseUrl string) boo
 
 	request.Header = headers
 
-	if _, err = utils.RaiseForStatus(h.httpClient.Do(request)); err != nil {
+	res, err := utils.RaiseForStatus(h.httpClient.Do(request))
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+
+	// as the client does not follow redirects and RaiseForStatus only raises for 4xx and 5xx, a 3xx status must be treated as an error, too
+	// e.g. wakatime may respond with a 302 as a failure indicator, see https://github.com/muety/wakapi/issues/986
+	if res.StatusCode >= 300 && res.StatusCode < 400 {
 		return false
 	}
 
@@ -943,7 +994,7 @@ func (h *SettingsHandler) regenerateSummaries(user *models.User) error {
 		return err
 	}
 
-	if err := h.aggregationSrvc.AggregateSummaries(datastructure.New(user.ID)); err != nil { // involves regenerating durations as well
+	if err := h.aggregationSrvc.AggregateSummaries(datastructure.New(user.ID), types.DurationsRegenerationFull); err != nil { // involves regenerating durations as well
 		conf.Log().Error("failed to regenerate summaries", "error", err)
 		return err
 	}
@@ -956,7 +1007,7 @@ func (h *SettingsHandler) actionAddApiKey(w http.ResponseWriter, r *http.Request
 		loadTemplates()
 	}
 
-	apiKey := uuid.Must(uuid.NewV4()).String()
+	apiKey := uuid.NewV4().String()
 
 	if _, err := h.apiKeySrvc.Create(&models.ApiKey{
 		User:     middlewares.GetPrincipal(r),
@@ -1223,10 +1274,8 @@ func (h *SettingsHandler) buildViewModel(r *http.Request, w http.ResponseWriter,
 	}
 
 	vm := &view.SettingsViewModel{
-		SharedLoggedInViewModel: view.SharedLoggedInViewModel{
-			SharedViewModel: view.NewSharedViewModel(h.config, nil),
-			User:            user,
-		},
+		SharedViewModel:       view.NewSharedViewModel(h.config, nil),
+		User:                  user,
 		LanguageMappings:      mappings,
 		Aliases:               combinedAliases,
 		Labels:                combinedLabels,
@@ -1245,13 +1294,29 @@ func (h *SettingsHandler) buildViewModel(r *http.Request, w http.ResponseWriter,
 	return routeutils.WithSessionMessages(vm, r, w)
 }
 
+func (h *SettingsHandler) tryLockAggregation(userId string) bool {
+	// note that the way this lock is currently used, it effectively only locks the (short) pre-aggregation phase of deleting user data
+	// but is otherwise superseded by the aggregation service's own locking mechanism
+	h.aggregationLocksMutex.Lock()
+	defer h.aggregationLocksMutex.Unlock()
+	if h.aggregationLocks[userId] || h.aggregationSrvc.IsLocked(userId) {
+		return false
+	}
+	h.aggregationLocks[userId] = true
+	return true
+}
+
 func (h *SettingsHandler) toggleAggregationLock(userId string, locked bool) {
+	h.aggregationLocksMutex.Lock()
+	defer h.aggregationLocksMutex.Unlock()
 	h.aggregationLocks[userId] = locked
 }
 
 func (h *SettingsHandler) isAggregationLocked(userId string) bool {
+	h.aggregationLocksMutex.RLock()
+	defer h.aggregationLocksMutex.RUnlock()
 	locked, _ := h.aggregationLocks[userId]
-	return locked
+	return locked || h.aggregationSrvc.IsLocked(userId)
 }
 
 func getVal[T any](values *map[string]interface{}, key string, fallback T) T {

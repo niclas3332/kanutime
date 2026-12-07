@@ -6,8 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
-
-	"github.com/gofrs/uuid/v5"
+	"uuid"
 
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/helpers"
@@ -77,8 +76,14 @@ func (h *SettingsHandler) validateWakatimeKey(apiKey, baseUrl string) bool {
 		"Authorization": []string{fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(apiKey)))},
 	}
 
-	_, err = utils.RaiseForStatus(h.httpClient.Do(request))
-	return err == nil
+	res, err := utils.RaiseForStatus(h.httpClient.Do(request))
+	if err != nil {
+		return false
+	}
+	// The client does not follow redirects and RaiseForStatus only raises for 4xx and 5xx,
+	// so a 3xx has to be treated as a failure here: WakaTime answers a bad key with a 302
+	// (muety/wakapi#986).
+	return res.StatusCode < 300 || res.StatusCode >= 400
 }
 
 type wakatimeImportRequest struct {
@@ -259,7 +264,7 @@ func (h *SettingsHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	code := uuid.Must(uuid.NewV4()).String()[0:8]
+	code := uuid.NewV4().String()[0:8]
 	if err := h.keyValueSrvc.PutString(&models.KeyStringValue{
 		Key:   fmt.Sprintf("%s_%s", conf.KeyInviteCode, code),
 		Value: fmt.Sprintf("%s,%s", user.ID, time.Now().Format(time.RFC3339)),

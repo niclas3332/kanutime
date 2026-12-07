@@ -6,9 +6,9 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"uuid"
 
 	"github.com/duke-git/lancet/v2/slice"
-	"github.com/gofrs/uuid/v5"
 
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/models"
@@ -23,8 +23,20 @@ const (
 )
 
 var (
-	errEmptyKey = fmt.Errorf("the api_key is empty")
+	errEmptyKey        = fmt.Errorf("the api_key is empty")
+	errUnauthenticated = errors.New("no authentication modality succeeded")
 )
+
+type AuthModality uint8
+
+const (
+	AuthModalityCookie AuthModality = 1 << iota
+	AuthModalityOidc
+	AuthModalityApiKey
+	AuthModalityTrustedHeader
+)
+
+const authModalityAll = AuthModalityCookie | AuthModalityOidc | AuthModalityApiKey | AuthModalityTrustedHeader
 
 type AuthenticateMiddleware struct {
 	config               *conf.Config
@@ -34,6 +46,7 @@ type AuthenticateMiddleware struct {
 	redirectTarget       string // optional
 	redirectErrorMessage string // optional
 	requireFullAccessKey bool   // true only for heartbeat routes
+	allowedModalities    AuthModality
 }
 
 func NewAuthenticateMiddleware(userService services.IUserService) *AuthenticateMiddleware {
@@ -43,7 +56,28 @@ func NewAuthenticateMiddleware(userService services.IUserService) *AuthenticateM
 		optionalForPaths:     []string{},
 		optionalForMethods:   []string{},
 		requireFullAccessKey: false,
+		allowedModalities:    authModalityAll,
 	}
+}
+
+func NewWebAuthenticateMiddleware(userService services.IUserService) *AuthenticateMiddleware {
+	return NewAuthenticateMiddleware(userService).WithModalities(AuthModalityCookie, AuthModalityOidc, AuthModalityTrustedHeader)
+}
+
+func NewApiAuthenticateMiddleware(userService services.IUserService) *AuthenticateMiddleware {
+	return NewAuthenticateMiddleware(userService).WithModalities(AuthModalityCookie, AuthModalityOidc, AuthModalityApiKey, AuthModalityTrustedHeader)
+}
+
+func (m *AuthenticateMiddleware) WithModalities(modalities ...AuthModality) *AuthenticateMiddleware {
+	m.allowedModalities = 0
+	for _, modality := range modalities {
+		m.allowedModalities |= modality
+	}
+	return m
+}
+
+func (m *AuthenticateMiddleware) allows(modality AuthModality) bool {
+	return m.allowedModalities&modality != 0
 }
 
 func (m *AuthenticateMiddleware) WithOptionalFor(paths ...string) *AuthenticateMiddleware {
@@ -79,18 +113,21 @@ func (m *AuthenticateMiddleware) Handler(h http.Handler) http.Handler {
 
 func (m *AuthenticateMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
 	var user *models.User
+	err := errUnauthenticated
 
-	user, err := m.tryGetUserByCookie(r)
-	if err != nil {
+	if m.allows(AuthModalityCookie) {
+		user, err = m.tryGetUserByCookie(w, r)
+	}
+	if err != nil && m.allows(AuthModalityOidc) {
 		user, err = m.tryGetUserByOidc(w, r)
 	}
-	if err != nil {
+	if err != nil && m.allows(AuthModalityApiKey) {
 		user, err = m.tryGetUserByApiKeyHeader(r)
 	}
-	if err != nil {
+	if err != nil && m.allows(AuthModalityApiKey) {
 		user, err = m.tryGetUserByApiKeyQuery(r)
 	}
-	if err != nil && m.config.Security.TrustedHeaderAuth {
+	if err != nil && m.allows(AuthModalityTrustedHeader) && m.config.Security.TrustedHeaderAuth {
 		user, err = m.tryGetUserByTrustedHeader(r, m.config.Security.TrustedHeaderAuthAllowSignup)
 	}
 
@@ -193,7 +230,7 @@ func (m *AuthenticateMiddleware) tryGetUserByTrustedHeader(r *http.Request, crea
 	// register new user solely based on upstream provided username (see https://github.com/muety/wakapi/issues/808)
 	signup := &models.Signup{
 		Username: remoteUser,
-		Password: uuid.Must(uuid.NewV4()).String(), // throwaway random string as password
+		Password: uuid.NewV4().String(), // throwaway random string as password
 	}
 
 	conf.Log().Request(r).Warn("registering new remotely authenticated user based on trusted header auth", "user_id", remoteUser)
@@ -203,19 +240,26 @@ func (m *AuthenticateMiddleware) tryGetUserByTrustedHeader(r *http.Request, crea
 	return m.userSrvc.GetUserById(remoteUser)
 }
 
-func (m *AuthenticateMiddleware) tryGetUserByCookie(r *http.Request) (*models.User, error) {
-	username, err := routeutils.ExtractCookieAuth(r)
+func (m *AuthenticateMiddleware) tryGetUserByCookie(w http.ResponseWriter, r *http.Request) (*models.User, error) {
+	cookieData, err := routeutils.ExtractCookieAuthData(r)
 	if err != nil {
 		return nil, err
 	}
 
-	user, err := m.userSrvc.GetUserById(*username)
+	user, err := m.userSrvc.GetUserById(cookieData.Username)
 	if err != nil {
 		return nil, err
 	}
 
 	// no need to check password here, as securecookie decoding will fail anyway,
 	// if cookie is not properly signed
+
+	if routeutils.ShouldRefreshCookie(cookieData.Expiry) {
+		if cookie, err := routeutils.CreateAuthCookie(user.ID); err == nil {
+			http.SetCookie(w, cookie)
+		}
+		_ = routeutils.RefreshSession(r, w)
+	}
 
 	return user, nil
 }

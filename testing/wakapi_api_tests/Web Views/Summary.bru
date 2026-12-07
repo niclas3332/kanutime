@@ -7,11 +7,7 @@ meta {
 get {
   url: {{BASE_URL}}/summary
   body: none
-  auth: bearer
-}
-
-auth:bearer {
-  token: {{WRITEUSER_TOKEN}}
+  auth: none
 }
 
 # The old url is now a redirect into the app. Asserted without following it, so this

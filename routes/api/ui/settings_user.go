@@ -11,6 +11,7 @@ import (
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/helpers"
 	"github.com/muety/wakapi/models"
+	"github.com/muety/wakapi/models/types"
 	"github.com/muety/wakapi/utils"
 )
 
@@ -387,5 +388,5 @@ func (h *SettingsHandler) regenerateSummaries(user *models.User) error {
 		return err
 	}
 	// This regenerates durations as well.
-	return h.aggregationSrvc.AggregateSummaries(datastructure.New(user.ID))
+	return h.aggregationSrvc.AggregateSummaries(datastructure.New(user.ID), types.DurationsRegenerationFull)
 }

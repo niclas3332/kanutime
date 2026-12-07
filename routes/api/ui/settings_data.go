@@ -5,9 +5,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"uuid"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/gofrs/uuid/v5"
 
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/helpers"
@@ -407,7 +407,7 @@ func (h *SettingsHandler) CreateApiKey(w http.ResponseWriter, r *http.Request) {
 	key := &models.ApiKey{
 		User:     user,
 		Label:    label,
-		ApiKey:   uuid.Must(uuid.NewV4()).String(),
+		ApiKey:   uuid.NewV4().String(),
 		ReadOnly: payload.ReadOnly,
 	}
 	if _, err := h.apiKeySrvc.Create(key); err != nil {

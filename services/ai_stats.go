@@ -127,7 +127,7 @@ func (srv *AIStatsService) computeDay(user *models.User, from, to time.Time) ([]
 
 		var model, version string
 		if isAI {
-			model, version = heartbeat.AIModel()
+			model, version = heartbeat.EditorAsAIModel()
 		}
 
 		key := models.AIStatsKey{Date: from, Project: heartbeat.Project, Model: model, ModelVersion: version}

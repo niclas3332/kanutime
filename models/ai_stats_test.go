@@ -73,7 +73,7 @@ func TestHeartbeat_AIModelReadsNameAndVersion(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			model, version := (&Heartbeat{Editor: testCase.editor, UserAgent: testCase.userAgent}).AIModel()
+			model, version := (&Heartbeat{Editor: testCase.editor, UserAgent: testCase.userAgent}).EditorAsAIModel()
 			assert.Equal(t, testCase.model, model)
 			assert.Equal(t, testCase.version, version)
 		})

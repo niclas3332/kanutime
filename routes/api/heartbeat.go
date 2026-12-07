@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/duke-git/lancet/v2/condition"
 	"github.com/go-chi/chi/v5"
@@ -17,6 +18,8 @@ import (
 	"github.com/muety/wakapi/services"
 	"github.com/muety/wakapi/utils"
 )
+
+const placeholderMaxAge = 24 * time.Hour
 
 type HeartbeatApiHandler struct {
 	config              *conf.Config
@@ -37,7 +40,7 @@ func NewHeartbeatApiHandler(userService services.IUserService, heartbeatService 
 func (h *HeartbeatApiHandler) RegisterRoutes(router chi.Router) {
 	router.Group(func(r chi.Router) {
 		r.Use(
-			middlewares.NewAuthenticateMiddleware(h.userSrvc).WithOptionalForMethods(http.MethodOptions).WithFullAccessOnly(true).Handler,
+			middlewares.NewApiAuthenticateMiddleware(h.userSrvc).WithOptionalForMethods(http.MethodOptions).WithFullAccessOnly(true).Handler,
 			customMiddleware.NewWakatimeRelayMiddleware().Handler,
 		)
 		// see https://github.com/muety/wakapi/issues/203
@@ -81,9 +84,11 @@ func (h *HeartbeatApiHandler) Post(w http.ResponseWriter, r *http.Request) {
 	}
 
 	userAgentHeader := r.Header.Get("User-Agent")
-	opSysHeader, editorHeader, _ := utils.ParseUserAgent(userAgentHeader)
+	parsedHeader, _ := utils.ParseUserAgent(userAgentHeader)
 	machineNameHeader := r.Header.Get("X-Machine-Name")
 
+	maxAge := h.config.App.HeartbeatsMaxAge()
+	phCache := newPlaceholderCache(user, h.heartbeatSrvc, time.Now().Add(-placeholderMaxAge))
 	creationResults := make(v1.HeartbeatCreationResults, len(heartbeats))
 	validHeartbeats := make([]*models.Heartbeat, 0, len(heartbeats))
 
@@ -97,30 +102,36 @@ func (h *HeartbeatApiHandler) Post(w http.ResponseWriter, r *http.Request) {
 		}
 
 		userAgent := userAgentHeader
-		opSys := opSysHeader
-		editor := editorHeader
+		opSys := parsedHeader.OS
+		editor := parsedHeader.Editor
+		aiModel := parsedHeader.AIModel
 		machineName := machineNameHeader
 
 		if hb.UserAgent != "" {
 			userAgent = hb.UserAgent
-			localOpSys, localEditor, _ := utils.ParseUserAgent(userAgent)
-			opSys = condition.Ternary[bool, string](localOpSys != "", localOpSys, opSys)
-			editor = condition.Ternary[bool, string](localEditor != "", localEditor, editor)
+			localParsed, _ := utils.ParseUserAgent(userAgent)
+			opSys = condition.Ternary[bool, string](localParsed.OS != "", localParsed.OS, opSys)
+			editor = condition.Ternary[bool, string](localParsed.Editor != "", localParsed.Editor, editor)
+			aiModel = condition.Ternary[bool, string](localParsed.AIModel != "", localParsed.AIModel, aiModel)
 		}
 		if hb.Machine != "" {
 			machineName = hb.Machine
 		}
+		if hb.AIModel != "" {
+			aiModel = hb.AIModel
+		}
 
-		hb = fillPlaceholders(hb, user, h.heartbeatSrvc)
+		hb.Machine = machineName
+		hb = fillPlaceholders(hb, phCache)
 
 		hb.User = user
 		hb.UserID = user.ID
-		hb.Machine = machineName
 		hb.OperatingSystem = opSys
 		hb.Editor = editor
+		hb.AIModel = aiModel
 		hb.UserAgent = userAgent
 
-		if !hb.Valid() || !hb.Timely(h.config.App.HeartbeatsMaxAge()) {
+		if !hb.Valid() || !hb.Timely(maxAge) {
 			creationResults[i] = &v1.HeartbeatCreationResult{
 				Status: http.StatusBadRequest,
 				Data:   &v1.HeartbeatResponseData{Error: "invalid heartbeat object"},
@@ -172,8 +183,60 @@ func makeBulkResponse(results []*v1.HeartbeatCreationResult) *v1.HeartbeatRespon
 	return vm
 }
 
+// Request-scoped, lazily populated cache for resolving heartbeat placeholders, not safe for concurrent use.
+// Note that even after adding service-level caching, this cache still makes sense:
+// if a batch of 30 heartbeats is processed (in fillPlaceholders()) while service cache is cold, it would fire 30 identical queries, while this one shrinks it to one
+type placeholderCache struct {
+	user            *models.User
+	srv             services.IHeartbeatService
+	from            time.Time
+	latest          map[string]*models.Heartbeat
+	latestByProject map[placeholderProjectKey]*models.Heartbeat
+}
+
+type placeholderProjectKey struct {
+	machine string
+	project string
+}
+
+func newPlaceholderCache(user *models.User, srv services.IHeartbeatService, from time.Time) *placeholderCache {
+	return &placeholderCache{
+		user:            user,
+		srv:             srv,
+		from:            from,
+		latest:          make(map[string]*models.Heartbeat),
+		latestByProject: make(map[placeholderProjectKey]*models.Heartbeat),
+	}
+}
+
+func (c *placeholderCache) getLatest(machine string) *models.Heartbeat {
+	if latest, ok := c.latest[machine]; ok {
+		return latest
+	}
+	latest, err := c.srv.GetLatestByFilters(c.user, models.NewFiltersWith(models.SummaryMachine, machine), false, c.from)
+	if err != nil {
+		return nil
+	}
+	c.latest[machine] = latest
+	return latest
+}
+
+func (c *placeholderCache) getLatestByProject(machine, project string) *models.Heartbeat {
+	key := placeholderProjectKey{machine: machine, project: project}
+	if latest, ok := c.latestByProject[key]; ok {
+		return latest
+	}
+	filters := models.NewFiltersWith(models.SummaryMachine, machine).With(models.SummaryProject, project)
+	latest, err := c.srv.GetLatestByFilters(c.user, filters, false, c.from)
+	if err != nil {
+		return nil
+	}
+	c.latestByProject[key] = latest
+	return latest
+}
+
 // inplace!
-func fillPlaceholders(hb *models.Heartbeat, user *models.User, srv services.IHeartbeatService) *models.Heartbeat {
+func fillPlaceholders(hb *models.Heartbeat, cache *placeholderCache) *models.Heartbeat {
 	// wakatime has a special keyword that indicates to use the most recent project for a given heartbeat
 	// in chrome, the browser extension sends this keyword for (most?) heartbeats
 	// presumably the idea behind this is that if you're coding, your browsing activity will likely also relate to that coding project
@@ -181,25 +244,40 @@ func fillPlaceholders(hb *models.Heartbeat, user *models.User, srv services.IHea
 	// see https://github.com/wakatime/browser-wakatime/pull/206
 	if hb.Type == "url" || hb.Type == "domain" {
 		hb.ClearPlaceholders() // ignore placeholders for data sent by browser plugin
+		return hb
+	}
+	if hb.Machine == "" || hb.Machine == "-" { // the filters interpret "-" as an empty machine name
+		hb.ClearPlaceholders()
+		return hb
 	}
 
+	var latestHeartbeat *models.Heartbeat
+
 	if hb.IsPlaceholderProject() {
-		// get project of latest heartbeat by user
-		if latest, err := srv.GetLatestByUser(user); latest != nil && err == nil {
+		// get project of latest heartbeat by user and machine
+		if latest := cache.getLatest(hb.Machine); latest != nil {
 			hb.Project = latest.Project
+			latestHeartbeat = latest
+		} else {
+			hb.ClearPlaceholders()
+			return hb
 		}
 	}
 
 	if hb.IsPlaceholderLanguage() {
-		// get language of latest heartbeat by user and project
-		if latest, err := srv.GetLatestByFilters(user, models.NewFiltersWith(models.SummaryProject, hb.Project)); latest != nil && err == nil {
+		// get language of latest heartbeat by user, machine and project
+		if latestHeartbeat != nil && latestHeartbeat.Project == hb.Project {
+			hb.Language = latestHeartbeat.Language // reuse the one we just found above
+		} else if latest := cache.getLatestByProject(hb.Machine, hb.Project); latest != nil {
 			hb.Language = latest.Language
 		}
 	}
 
 	if hb.IsPlaceholderBranch() {
-		// get branch of latest heartbeat by user and project
-		if latest, err := srv.GetLatestByFilters(user, models.NewFiltersWith(models.SummaryProject, hb.Project)); latest != nil && err == nil {
+		// get branch of latest heartbeat by user, machine and project
+		if latestHeartbeat != nil && latestHeartbeat.Project == hb.Project {
+			hb.Branch = latestHeartbeat.Branch // reuse the one we just found above
+		} else if latest := cache.getLatestByProject(hb.Machine, hb.Project); latest != nil {
 			hb.Branch = latest.Branch
 		}
 	}
