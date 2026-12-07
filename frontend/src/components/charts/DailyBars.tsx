@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 
-import { colorFor } from '@/lib/colors'
+import { colorFor, OTHER_COLOR } from '@/lib/colors'
 import { formatDateShort, formatDuration, formatDurationCompact } from '@/lib/format'
 import type { TimelineItem } from '@/api/types'
 
@@ -30,7 +30,7 @@ function axisTicks(maxSeconds: number): { seconds: number; label: string }[] {
  * Built from divs rather than a canvas so every segment is a real focusable element
  * with a label - which matters more here than the extra polish a chart library adds.
  */
-export function DailyBars({ items }: { items: TimelineItem[] }) {
+export function DailyBars({ items, colors }: { items: TimelineItem[]; colors?: Map<string, string> }) {
   const [hovered, setHovered] = useState<{ date: string; project: string; seconds: number } | null>(
     null,
   )
@@ -43,7 +43,10 @@ export function DailyBars({ items }: { items: TimelineItem[] }) {
       }
     }
     const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name)
-    const colors = new Map(ranked.map((name, index) => [name, colorFor(name, index)]))
+    // Given colours keep a project's colour the same across every chart on the page.
+    const projectColor = new Map(
+      ranked.map((name, index) => [name, colors ? (colors.get(name) ?? OTHER_COLOR) : colorFor(name, index)]),
+    )
 
     const days = items.map((day) => ({
       date: day.date,
@@ -56,8 +59,8 @@ export function DailyBars({ items }: { items: TimelineItem[] }) {
     // Extend the scale to the top tick so the tallest column meets a gridline.
     const scaleMax = Math.max(max, ticks[ticks.length - 1]?.seconds ?? max)
 
-    return { days, scaleMax, ticks, projectColor: colors }
-  }, [items])
+    return { days, scaleMax, ticks, projectColor }
+  }, [items, colors])
 
   return (
     <div>

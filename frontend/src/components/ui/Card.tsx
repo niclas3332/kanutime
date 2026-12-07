@@ -22,8 +22,8 @@ export function Card({ title, meta, actions, className, bodyClassName, children 
     >
       {(title || actions) && (
         <header className="flex items-center gap-3 border-b border-ink-700 px-4 py-3">
-          <h2 className="text-sm font-bold text-fg">{title}</h2>
-          {meta && <span className="eyebrow truncate">{meta}</span>}
+          <h2 className="shrink-0 text-sm font-bold whitespace-nowrap text-fg">{title}</h2>
+          {meta && <span className="eyebrow min-w-0 truncate">{meta}</span>}
           {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
         </header>
       )}

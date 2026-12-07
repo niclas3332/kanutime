@@ -41,6 +41,7 @@ func (h *SummaryHandler) RegisterRoutes(router chi.Router) {
 	router.Get("/summary", h.Get)
 	router.Get("/summary/timeline", h.GetTimeline)
 	router.Get("/summary/hourly", h.GetHourly)
+	router.Get("/summary/blocks", h.GetBlocks)
 }
 
 type availableFilters struct {
@@ -320,4 +321,62 @@ func (h *SummaryHandler) GetHourly(w http.ResponseWriter, r *http.Request) {
 		Truncated:    breakdown.Truncated,
 		MaxDurations: su.HourlyBreakdownMaxDurations,
 	})
+}
+
+type blockDTO struct {
+	Project string    `json:"project"`
+	Start   time.Time `json:"start"`
+	End     time.Time `json:"end"`
+	Seconds float64   `json:"seconds"`
+}
+
+type blocksResponse struct {
+	From         time.Time  `json:"from"`
+	To           time.Time  `json:"to"`
+	Blocks       []blockDTO `json:"blocks"`
+	Sessions     int        `json:"sessions"`
+	TotalSeconds float64    `json:"total_seconds"`
+	Previous     *rangeDTO  `json:"previous"`
+}
+
+// GetBlocks returns the requested range as blocks of work per project and the number
+// of sessions - the "today" timeline of the dashboard. It has no size limit, unlike
+// the hourly breakdown, because merged blocks stay few.
+func (h *SummaryHandler) GetBlocks(w http.ResponseWriter, r *http.Request) {
+	user, ok := requirePrincipal(w, r)
+	if !ok {
+		return
+	}
+
+	params, err := helpers.ParseSummaryParams(r)
+	if err != nil {
+		respondError(w, r, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	durations, err := h.durationSrvc.Get(params.From, params.To, user, params.Filters, nil, false)
+	if err != nil {
+		conf.Log().Request(r).Error("failed to load durations for blocks", "error", err)
+		respondError(w, r, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	blocks, sessions := su.MergeBlocks(durations, user.HeartbeatsTimeout(), func(t uint8, k string) string {
+		s, _ := h.aliasSrvc.GetAliasOrDefault(user.ID, t, k)
+		return s
+	})
+
+	response := &blocksResponse{
+		From:     params.From,
+		To:       params.To,
+		Blocks:   make([]blockDTO, 0, len(blocks)),
+		Sessions: sessions,
+		Previous: previousRangeFor(r.URL.Query().Get("interval"), params.From, params.To),
+	}
+	for _, block := range blocks {
+		seconds := secondsFromDuration(block.Duration)
+		response.Blocks = append(response.Blocks, blockDTO{Project: block.Project, Start: block.Start, End: block.End, Seconds: seconds})
+		response.TotalSeconds += seconds
+	}
+	helpers.RespondJSON(w, r, http.StatusOK, response)
 }

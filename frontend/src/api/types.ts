@@ -40,6 +40,8 @@ export type SummaryResponse = {
   os_colors: Record<string, string>
   user_first_data: string
   data_retention_months: number
+  /** The period this range is compared against; null for all time. */
+  previous: { from: string; to: string } | null
 }
 
 export type TimelineItem = {
@@ -63,6 +65,23 @@ export type HourlyBreakdownItem = {
 export type HourlyProject = {
   project: string
   items: HourlyBreakdownItem[]
+}
+
+/** Uninterrupted work on one project; seconds can be less than end - start. */
+export type WorkBlock = {
+  project: string
+  start: string
+  end: string
+  seconds: number
+}
+
+export type BlocksResponse = {
+  from: string
+  to: string
+  blocks: WorkBlock[]
+  sessions: number
+  total_seconds: number
+  previous: { from: string; to: string } | null
 }
 
 export type HourlyResponse = {
@@ -320,6 +339,8 @@ export type AIProjectStat = {
   lines: AILines
   tokens: AITokens
   cost: AICost
+  prompt_count: number
+  session_count: number
 }
 
 export type AIOverviewResponse = {

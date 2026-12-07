@@ -235,6 +235,7 @@ func TestSummary_RequiresPrincipal(t *testing.T) {
 		"summary":  sut.Get,
 		"timeline": sut.GetTimeline,
 		"hourly":   sut.GetHourly,
+		"blocks":   sut.GetBlocks,
 	} {
 		rec := httptest.NewRecorder()
 		handler(rec, newRequest("/api/ui/summary", nil))
@@ -260,4 +261,37 @@ func TestSummary_PreviousRange(t *testing.T) {
 	}
 
 	assert.Nil(t, previousRangeFor("any", from, to), "all time has nothing before it")
+}
+
+// A day of AI agent work produces more durations than the hourly breakdown draws.
+// The blocks endpoint still answers, because it merges them first.
+func TestBlocks_MergesWhatTheHourlyBreakdownTruncates(t *testing.T) {
+	user := testUser()
+	start := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	durations := models.Durations{}
+	for i := 0; i < routeutils.HourlyBreakdownMaxDurations+50; i++ {
+		durations = append(durations, &models.Duration{
+			Time:     models.CustomTime(start.Add(time.Duration(i) * time.Minute)),
+			Duration: 30 * time.Second,
+			Project:  "kanu",
+		})
+	}
+	durationMock := new(mocks.DurationServiceMock)
+	durationMock.On("Get", mock.Anything, mock.Anything, user, mock.Anything, mock.Anything, false).Return(durations, nil)
+	aliasMock := new(mocks.AliasServiceMock)
+	aliasMock.On("GetAliasOrDefault", user.ID, mock.Anything, mock.Anything).Return("kanu", nil)
+
+	sut := NewSummaryHandler(nil, durationMock, aliasMock, nil)
+	rec := httptest.NewRecorder()
+	sut.GetBlocks(rec, newRequest("/api/ui/summary/blocks?interval=today", user))
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	resp := decode[blocksResponse](t, rec)
+	assert.Len(t, resp.Blocks, 1)
+	assert.Equal(t, 1, resp.Sessions)
+	assert.InDelta(t, float64(routeutils.HourlyBreakdownMaxDurations+50)*30, resp.TotalSeconds, 0.001)
+	assert.InDelta(t, float64(routeutils.HourlyBreakdownMaxDurations+50)*30, resp.Blocks[0].Seconds, 0.001)
+	if assert.NotNil(t, resp.Previous, "today compares with the same weekday last week") {
+		assert.Equal(t, resp.From.AddDate(0, 0, -7), resp.Previous.From)
+	}
 }

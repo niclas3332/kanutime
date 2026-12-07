@@ -5,6 +5,7 @@ import { normalizeSummaryResponse } from './normalize'
 import type {
   AIFilesResponse,
   AIOverviewResponse,
+  BlocksResponse,
   BootstrapResponse,
   HourlyResponse,
   InsightsResponse,
@@ -25,9 +26,10 @@ export function useBootstrap() {
   })
 }
 
-export function useSummary(params: Record<string, string>) {
+export function useSummary(params: Record<string, string>, enabled = true) {
   return useQuery({
     queryKey: ['summary', params],
+    enabled,
     queryFn: async ({ signal }) =>
       normalizeSummaryResponse(await request<SummaryResponse>('/summary', { params, signal })),
   })
@@ -43,12 +45,24 @@ export function useTimeline(params: Record<string, string>) {
   })
 }
 
-export function useHourly(params: Record<string, string>) {
+export function useHourly(params: Record<string, string>, enabled = true) {
   return useQuery({
     queryKey: ['hourly', params],
+    enabled,
     queryFn: async ({ signal }) => {
       const data = await request<HourlyResponse>('/summary/hourly', { params, signal })
       return { ...data, items: (data.items ?? []).map((p) => ({ ...p, items: p.items ?? [] })) }
+    },
+  })
+}
+
+export function useBlocks(params: Record<string, string>, enabled = true) {
+  return useQuery({
+    queryKey: ['blocks', params],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const data = await request<BlocksResponse>('/summary/blocks', { params, signal })
+      return { ...data, blocks: data.blocks ?? [] }
     },
   })
 }
@@ -111,9 +125,10 @@ export function useWrapped(year: number | undefined) {
   })
 }
 
-export function useAIOverview(params: Record<string, string>) {
+export function useAIOverview(params: Record<string, string>, enabled = true) {
   return useQuery({
     queryKey: ['ai-overview', params],
+    enabled,
     queryFn: async ({ signal }) => {
       const data = await request<AIOverviewResponse>('/ai/overview', { params, signal })
       return {

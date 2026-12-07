@@ -4,6 +4,7 @@ import { colorFor, OTHER_KEY, sliceTop } from '@/lib/colors'
 import { formatDuration } from '@/lib/format'
 import type { SummaryItem } from '@/api/types'
 import { EmptyState } from '@/components/ui/State'
+import { Delta } from '@/components/ui/Delta'
 
 type RankedBarsProps = {
   items: SummaryItem[]
@@ -24,6 +25,8 @@ type RankedBarsProps = {
    * lists carry; the AI screens rank line counts through the same component.
    */
   formatValue?: (value: number) => string
+  /** Values of the previous period by key; each row then shows its change. */
+  previous?: Map<string, number>
 }
 
 /**
@@ -41,6 +44,7 @@ export function RankedBars({
   emptyMessage = 'Nothing tracked in this range.',
   formatLabel,
   formatValue = formatDuration,
+  previous,
 }: RankedBarsProps) {
   const [expanded, setExpanded] = useState(false)
 
@@ -84,6 +88,9 @@ export function RankedBars({
                   {label}
                 </span>
                 <span className="tabular shrink-0 text-xs text-fg-muted">
+                  {previous && !isOther && (
+                    <Delta current={item.seconds} previous={previous.get(item.key) ?? 0} className="mr-2" />
+                  )}
                   {formatValue(item.seconds)}
                   <span className="ml-2 text-fg-subtle">
                     {(share * 100).toFixed(share < 0.1 ? 1 : 0)}%

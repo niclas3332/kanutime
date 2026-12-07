@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 
-import { colorFor } from '@/lib/colors'
+import { colorFor, OTHER_COLOR } from '@/lib/colors'
 import { fileName } from '@/lib/entities'
 import { formatDuration, formatTime } from '@/lib/format'
 import type { HourlyProject } from '@/api/types'
@@ -14,6 +14,8 @@ type DayStripProps = {
   from: string
   projects: HourlyProject[]
   truncated: boolean
+  /** Project colours shared with the other charts on the page. */
+  colors?: Map<string, string>
 }
 
 type Hovered = {
@@ -31,7 +33,7 @@ type Hovered = {
  * a segment writes its details into the readout above the tracks rather than a
  * floating tooltip - steadier to read when segments are only a few pixels wide.
  */
-export function DayStrip({ from, projects, truncated }: DayStripProps) {
+export function DayStrip({ from, projects, truncated, colors }: DayStripProps) {
   const [hovered, setHovered] = useState<Hovered | null>(null)
 
   const start = useMemo(() => new Date(from), [from])
@@ -83,7 +85,7 @@ export function DayStrip({ from, projects, truncated }: DayStripProps) {
 
       <div className="space-y-2" onMouseLeave={() => setHovered(null)}>
         {ordered.map((project, index) => {
-          const color = colorFor(project.project, index)
+          const color = colors ? (colors.get(project.project) ?? OTHER_COLOR) : colorFor(project.project, index)
           const total = project.items.reduce((sum, item) => sum + item.seconds, 0)
 
           return (
