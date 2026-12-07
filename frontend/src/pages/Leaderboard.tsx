@@ -28,7 +28,7 @@ export function LeaderboardPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-fg">Leaderboard</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-fg">Leaderboard</h1>
         {query.data && <span className="eyebrow">{query.data.interval_label}</span>}
       </div>
 

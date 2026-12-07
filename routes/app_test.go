@@ -92,3 +92,16 @@ func TestApp_RedirectIsTemporary(t *testing.T) {
 
 	assert.Equal(t, http.StatusFound, rec.Code)
 }
+
+// The app tab shows the instance icon, under any base_path.
+func TestApp_HeadBlockLinksTheIcon(t *testing.T) {
+	cfg := config.Empty()
+	cfg.Server.BasePath = "/wakapi"
+	config.Set(cfg)
+	handler := &AppHandler{config: cfg, brandingSrvc: mocks.NewStaticBrandingServiceMock(&models.Branding{})}
+
+	head := string(handler.headBlock())
+
+	assert.Contains(t, head, `<link rel="icon" type="image/svg+xml" href="/wakapi/assets/images/icon.svg">`)
+	assert.Contains(t, head, `<link rel="manifest" href="/wakapi/assets/site.webmanifest">`)
+}

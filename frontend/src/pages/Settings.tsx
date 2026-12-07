@@ -84,7 +84,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-lg font-semibold text-fg">Settings</h1>
+      <h1 className="text-3xl font-extrabold tracking-tight text-fg">Settings</h1>
 
       {/*
         Tabs scroll horizontally rather than wrapping: a wrapped tab bar changes height

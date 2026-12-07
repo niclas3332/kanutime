@@ -17,6 +17,7 @@ import {
 import { Card } from '@/components/ui/Card'
 import { EmptyState, ErrorState, LoadingRows, Skeleton } from '@/components/ui/State'
 import { RangePicker } from '@/components/ui/RangePicker'
+import { useT } from '@/i18n'
 import { StatTile } from '@/components/ui/StatTile'
 import { SplitBar, aiHumanParts } from '@/components/charts/SplitBar'
 import { RankedBars } from '@/components/charts/RankedBars'
@@ -35,6 +36,7 @@ export function AiOverviewPage() {
   const query = useAIOverview(params)
   const aiFiles = useAIFiles(params, 'ai')
   const humanFiles = useAIFiles(params, 'human')
+  const t = useT()
 
   if (query.isError) {
     return (
@@ -50,9 +52,9 @@ export function AiOverviewPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-fg">AI</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-fg">{t('nav.ai')}</h1>
         <div className="ml-auto">
-          <RangePicker />
+          <RangePicker periodStart={data?.from} />
         </div>
       </div>
 

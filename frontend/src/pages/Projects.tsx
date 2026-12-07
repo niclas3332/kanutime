@@ -34,7 +34,7 @@ export function ProjectsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-fg">Projects</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-fg">Projects</h1>
         <form
           className="ml-auto flex items-center gap-2"
           onSubmit={(event) => {

@@ -6,134 +6,149 @@ import { useBootstrap } from '@/api/queries'
 import { appUrl } from '@/api/client'
 import { serverConfig } from '@/lib/bootstrap'
 import { ApiKeyButton } from '@/components/ui/ApiKeyButton'
+import { CanoeLogo, Icon, type IconName } from '@/components/ui/Icon'
+import { useT, type MessageKey } from '@/i18n'
 
-type NavItem = { to: string; label: string; enabled?: boolean }
+type NavItem = {
+  label: MessageKey
+  icon: IconName
+  /** A client-side route. */
+  to?: string
+  /** A server-rendered page: a real navigation. */
+  href?: string
+  enabled?: boolean
+}
+
+type NavGroup = { label: MessageKey; items: NavItem[] }
 
 const RESOURCES = [
-  { href: serverConfig.branding.footerUrl || 'https://github.com/muety/wakapi', label: 'GitHub' },
+  { href: serverConfig.branding.footerUrl || 'https://github.com/niclas3332/wakapi', label: 'GitHub' },
   { href: 'https://wakatime.com', label: 'WakaTime' },
 ]
 
+const GROUPS: NavGroup[] = [
+  {
+    label: 'nav.group.general',
+    items: [
+      { to: '/summary', label: 'nav.dashboard', icon: 'dashboard' },
+      { to: '/projects', label: 'nav.projects', icon: 'projects' },
+      { to: '/insights', label: 'nav.insights', icon: 'insights' },
+      {
+        to: '/leaderboard',
+        label: 'nav.leaderboard',
+        icon: 'leaderboard',
+        enabled: serverConfig.features.leaderboardEnabled,
+      },
+    ],
+  },
+  {
+    label: 'nav.group.ai',
+    items: [
+      { to: '/ai', label: 'nav.ai', icon: 'ai' },
+      { to: '/wrapped', label: 'nav.wrapped', icon: 'wrapped' },
+    ],
+  },
+  {
+    label: 'nav.group.account',
+    items: [
+      { to: '/settings', label: 'nav.settings', icon: 'settings' },
+      // Setup and the api docs are still server-rendered, so those are real navigations.
+      { href: appUrl('/setup'), label: 'nav.setup', icon: 'setup' },
+      { href: appUrl('/swagger-ui/'), label: 'nav.apiDocs', icon: 'docs' },
+    ],
+  },
+]
+
+const itemClasses = 'flex items-center gap-2.5 rounded-control px-2 py-[7px] text-[13px] transition-colors'
+const idleClasses = 'text-[#cfcbe0] hover:bg-ink-800 hover:text-fg'
+// A filled background marks the current page - no accent bar, no inset shadow.
+const activeClasses = 'bg-ink-750 font-bold text-white'
+
 export function Layout() {
+  const t = useT()
   const { data } = useBootstrap()
   const user = data?.user
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const nav: NavItem[] = [
-    { to: '/summary', label: 'Dashboard' },
-    { to: '/projects', label: 'Projects' },
-    { to: '/insights', label: 'Insights' },
-    { to: '/ai', label: 'AI' },
-    { to: '/wrapped', label: 'Wrapped' },
-    { to: '/leaderboard', label: 'Leaderboard', enabled: serverConfig.features.leaderboardEnabled },
-  ].filter((item) => item.enabled !== false)
-
   return (
     // The sidebar column carries the background, not the sticky aside itself -
     // otherwise the tint stops one screen down on a long page.
-    <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr] lg:bg-ink-900">
-      {/* Sidebar: a rail on large screens, a drawer below. */}
+    <div className="min-h-screen lg:grid lg:grid-cols-[13rem_1fr] lg:bg-ink-900">
       {/*
         The border lives on the main column, not on the sidebar: the sidebar is
         h-screen so its own border would stop halfway down a long page.
       */}
       <aside
-        className={clsx('border-ink-700 bg-ink-900 lg:sticky lg:top-0 lg:h-screen', menuOpen ? 'border-b' : 'border-b-0')}
+        className={clsx(
+          'border-ink-700 bg-ink-900 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto',
+          menuOpen ? 'border-b' : 'border-b-0',
+        )}
       >
-        <div className="flex items-center gap-2 px-4 py-4 lg:px-5">
+        <div className="flex items-center gap-2 px-4 py-4 lg:px-5 lg:pt-5 lg:pb-4">
           <Brand />
           <button
             type="button"
-            className="ml-auto rounded border border-ink-700 px-2 py-1 text-xs text-fg-muted lg:hidden"
+            className="ml-auto flex items-center gap-1.5 rounded-control border border-ink-700 px-2 py-1 text-xs text-fg-muted lg:hidden"
             onClick={() => setMenuOpen((value) => !value)}
             aria-expanded={menuOpen}
           >
-            Menu
+            <Icon name="menu" className="h-3.5 w-3.5" />
+            {t('nav.menu')}
           </button>
         </div>
 
-        <nav className={clsx('px-2 pb-4 lg:block lg:px-3', menuOpen ? 'block' : 'hidden')}>
-          <ul className="space-y-0.5">
-            {nav.map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    clsx(
-                      'block rounded px-3 py-2 text-sm transition-colors',
-                      isActive
-                        ? 'bg-accent-soft text-fg shadow-[inset_2px_0_0_0_var(--color-accent)]'
-                        : 'text-fg-muted hover:bg-ink-800 hover:text-fg',
-                    )
-                  }
+        <nav className={clsx('flex-1 px-3 pb-4 lg:flex lg:flex-col', menuOpen ? 'block' : 'hidden')}>
+          {GROUPS.map((group, index) => {
+            const items = group.items.filter((item) => item.enabled !== false)
+            if (items.length === 0) return null
+            return (
+              <div key={group.label}>
+                {/* The first group needs no heading: it is where the app starts. */}
+                {index > 0 && <p className="px-2 pt-4 pb-1.5 text-[11px] text-fg-subtle">{t(group.label)}</p>}
+                <ul className="space-y-px">
+                  {items.map((item) => (
+                    <li key={item.label}>
+                      {item.to ? (
+                        <NavLink
+                          to={item.to}
+                          onClick={() => setMenuOpen(false)}
+                          className={({ isActive }) => clsx(itemClasses, isActive ? activeClasses : idleClasses)}
+                        >
+                          <Icon name={item.icon} />
+                          {t(item.label)}
+                        </NavLink>
+                      ) : (
+                        <a href={item.href} className={clsx(itemClasses, idleClasses)}>
+                          <Icon name={item.icon} />
+                          {t(item.label)}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
+
+          <ul className="mt-6 flex gap-3 border-t border-ink-700 px-2 pt-3 lg:mt-auto">
+            {RESOURCES.map((item) => (
+              <li key={item.href}>
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="text-xs text-fg-subtle transition-colors hover:text-fg-muted"
                 >
                   {item.label}
-                </NavLink>
+                </a>
               </li>
             ))}
           </ul>
-
-          <div className="mt-6 border-t border-ink-700 pt-4">
-            <p className="eyebrow px-3 pb-2">Settings</p>
-            <ul className="space-y-0.5">
-              {/* Setup and the api docs are still server-rendered, so those are real navigations. */}
-              <li>
-                <NavLink
-                  to="/settings"
-                  onClick={() => setMenuOpen(false)}
-                  className={({ isActive }) =>
-                    clsx(
-                      'block rounded px-3 py-2 text-sm transition-colors',
-                      isActive
-                        ? 'bg-accent-soft text-fg shadow-[inset_2px_0_0_0_var(--color-accent)]'
-                        : 'text-fg-muted hover:bg-ink-800 hover:text-fg',
-                    )
-                  }
-                >
-                  All settings
-                </NavLink>
-              </li>
-              <li>
-                <a
-                  href={appUrl('/setup')}
-                  className="block rounded px-3 py-2 text-sm text-fg-muted transition-colors hover:bg-ink-800 hover:text-fg"
-                >
-                  Connect an editor
-                </a>
-              </li>
-              <li>
-                <a
-                  href={appUrl('/swagger-ui/')}
-                  className="block rounded px-3 py-2 text-sm text-fg-muted transition-colors hover:bg-ink-800 hover:text-fg"
-                >
-                  API docs
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div className="mt-6 border-t border-ink-700 pt-4">
-            <ul className="space-y-0.5">
-              {RESOURCES.map((item) => (
-                <li key={item.href}>
-                  <a
-                    href={item.href}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="block rounded px-3 py-2 text-xs text-fg-subtle transition-colors hover:text-fg-muted"
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
         </nav>
       </aside>
 
       <div className="min-w-0 bg-ink-950 lg:border-l lg:border-ink-700">
-        <header className="flex items-center gap-3 border-b border-ink-700 px-4 py-3 lg:px-8">
+        <header className="flex items-center gap-3 border-b border-ink-700 px-4 py-3 lg:px-7">
           <div className="ml-auto flex items-center gap-2">
             {user && <ApiKeyButton apiKey={user.api_key} />}
             {user && (
@@ -144,15 +159,15 @@ export function Layout() {
             <form method="post" action={appUrl('/logout')}>
               <button
                 type="submit"
-                className="rounded border border-ink-700 px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:border-ink-600 hover:text-fg"
+                className="rounded-control border border-ink-700 px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:border-ink-600 hover:text-fg"
               >
-                Log out
+                {t('header.logout')}
               </button>
             </form>
           </div>
         </header>
 
-        <main className="mx-auto max-w-[100rem] px-4 py-6 lg:px-8">
+        <main className="mx-auto max-w-[100rem] px-4 py-6 lg:px-7">
           <Outlet />
         </main>
 
@@ -160,7 +175,7 @@ export function Layout() {
           The footer states what this instance is, not what it runs on: version and
           database are operator facts that belong in logs, not under every page.
         */}
-        <footer className="mx-auto max-w-[100rem] px-4 pb-8 text-[11px] text-fg-subtle lg:px-8">
+        <footer className="mx-auto max-w-[100rem] px-4 pb-8 text-[11px] text-fg-subtle lg:px-7">
           {serverConfig.branding.footerUrl ? (
             <a
               href={serverConfig.branding.footerUrl}
@@ -180,25 +195,23 @@ export function Layout() {
 }
 
 /**
- * Instance mark and name, both admin-configurable.
+ * Instance mark and name, both admin-configurable. Without a configured logo the
+ * KanuTime canoe is drawn.
  *
- * The logo is an <img> rather than inlined markup: it is an admin-supplied source
- * (url or data uri), and an image element cannot execute what it loads.
+ * A configured logo is an <img> rather than inlined markup: it is an admin-supplied
+ * source (url or data uri), and an image element cannot execute what it loads.
  */
 function Brand() {
   const { instanceName, logoUrl } = serverConfig.branding
 
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 items-center gap-2.5">
       {logoUrl ? (
-        <img src={logoUrl} alt="" className="h-5 w-5 shrink-0 object-contain" />
+        <img src={logoUrl} alt="" className="h-6 w-6 shrink-0 object-contain" />
       ) : (
-        <span
-          aria-hidden="true"
-          className="inline-block h-5 w-5 shrink-0 rounded-full border-2 border-accent border-r-transparent"
-        />
+        <CanoeLogo className="h-6 w-6 shrink-0" />
       )}
-      <span className="truncate text-sm font-semibold tracking-tight text-fg">{instanceName}</span>
+      <span className="truncate text-[17px] font-extrabold tracking-tight text-fg">{instanceName}</span>
     </span>
   )
 }

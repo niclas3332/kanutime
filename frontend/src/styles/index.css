@@ -1,10 +1,13 @@
 @import 'tailwindcss';
+/*
+ * Bricolage Grotesque is the KanuTime typeface, for text and figures alike (figures
+ * use its tabular numbers, see .tabular). Bundled from @fontsource because the CSP has
+ * no font-src exception (default-src 'self').
+ */
+@import '@fontsource-variable/bricolage-grotesque';
 
 /*
- * JetBrains Mono carries every number in this app. It is the typeface of the editor
- * that produces most of the data being displayed, and its tabular figures keep stat
- * columns aligned - which is the whole job of a statistics dashboard.
- * Self-hosted because the CSP has no font-src exception (default-src 'self').
+ * JetBrains Mono is kept for code-like values only: api keys, file paths, hotkeys.
  */
 @font-face {
   font-family: 'JetBrains Mono';
@@ -30,32 +33,45 @@
 
 @theme {
   --font-sans:
-    ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
-    Arial, sans-serif;
+    'Bricolage Grotesque Variable', ui-sans-serif, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Surfaces: near-black with a blue cast, the way an IDE looks at night. */
-  --color-ink-950: #0a0e14;
-  --color-ink-900: #0e141d;
-  --color-ink-850: #111823;
-  --color-ink-800: #17202c;
-  --color-ink-700: #202b3a;
-  --color-ink-600: #2c3a4d;
+  /*
+   * "Night Glow" (KanuTime design, mockup H): violet-black surfaces, amber accent.
+   * Every text token passes WCAG AA (>= 4.5:1) on every surface below; the lowest
+   * pair is fg-subtle on ink-800 at 4.9:1.
+   */
+  --color-ink-950: #100f18; /* page */
+  --color-ink-900: #100f18; /* sidebar */
+  --color-ink-850: #17151f; /* panels */
+  --color-ink-800: #1d1b28; /* raised, hover, inputs */
+  --color-ink-750: #211e2e; /* active menu item */
+  --color-ink-700: #272435; /* lines */
+  --color-ink-600: #35314a; /* strong lines, hover borders */
 
-  --color-fg: #e3eaf3;
-  --color-fg-muted: #8093a8;
-  --color-fg-subtle: #5d6d80;
+  --color-fg: #efedf7;
+  --color-fg-muted: #b2aec4;
+  --color-fg-subtle: #8f8aa4;
 
-  /* Azure reads as "interactive" in editor chrome without the flatness of a stock blue. */
-  --color-accent: #4d9cff;
-  --color-accent-strong: #2b7fff;
-  --color-accent-soft: #16273f;
+  --color-accent: #ffc53d;
+  --color-accent-strong: #ffc53d;
+  --color-accent-soft: #2a2216;
+  /* Text on an amber fill: 11.7:1. White on amber would fail. */
+  --color-on-accent: #17130a;
+  --color-violet: #a98bff;
+  --color-up: #7ee2a8;
+  --color-down: #ff8f8f;
+
+  /* Panels are rounded 16px, controls 9px; no inset shadows, no accent bars. */
+  --radius-panel: 1rem;
+  --radius-control: 0.5625rem;
 
   /*
    * Categorical series, fixed order, never cycled. A ninth series folds into
-   * "Other" rather than inventing a hue. Validated as a set against the card
-   * surface (#111823): lightness band, chroma floor, adjacent-pair CVD
-   * separation, normal-vision floor and 3:1 contrast all pass.
+   * "Other" rather than inventing a hue. Validated as a set against the panel
+   * surface (#17151f, re-checked 2026-12-07 for Night Glow): lightness band, chroma
+   * floor, adjacent-pair CVD separation, normal-vision floor and 3:1 contrast pass.
    */
   --color-series-1: #3987e5;
   --color-series-2: #d95926;
@@ -97,18 +113,15 @@ body {
 
 /* Numbers are data: never let them reflow as their value changes. */
 .tabular {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 1;
+  font-feature-settings: 'tnum' 1;
 }
 
-/* Small uppercase labels above a value. Mono keeps them in the data voice. */
+/* Small labels above a value. */
 .eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--color-fg-muted);
 }
 

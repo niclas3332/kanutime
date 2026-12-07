@@ -1,0 +1,38 @@
+import type { Messages } from './en'
+
+export const de: Messages = {
+  'nav.group.general': 'Allgemein',
+  'nav.group.ai': 'KI',
+  'nav.group.account': 'Konto',
+  'nav.dashboard': 'Dashboard',
+  'nav.projects': 'Projekte',
+  'nav.insights': 'Auswertungen',
+  'nav.leaderboard': 'Rangliste',
+  'nav.ai': 'KI-Übersicht',
+  'nav.wrapped': 'Jahresrückblick',
+  'nav.settings': 'Einstellungen',
+  'nav.setup': 'Editor verbinden',
+  'nav.apiDocs': 'API-Dokumentation',
+  'nav.menu': 'Menü',
+  'header.logout': 'Abmelden',
+
+  'range.today': 'Heute',
+  'range.yesterday': 'Gestern',
+  'range.week': 'Diese Woche',
+  'range.month': 'Dieser Monat',
+  'range.year': 'Dieses Jahr',
+  'range.last_7_days': 'Letzte 7 Tage',
+  'range.last_30_days': 'Letzte 30 Tage',
+  'range.last_6_months': 'Letzte 6 Monate',
+  'range.last_12_months': 'Letzte 12 Monate',
+  'range.any': 'Gesamte Zeit',
+  'range.start': 'Beginn',
+  'range.end': 'Ende',
+  'range.apply': 'Zeitraum übernehmen',
+  'range.previous': 'Vorheriger Zeitraum',
+  'range.next': 'Nächster Zeitraum',
+
+  'settings.language': 'Sprache',
+  'settings.languageHint': 'Gilt nur für diesen Browser. Ohne Auswahl gilt die Sprache des Browsers.',
+  'settings.languageAuto': 'Wie der Browser',
+}

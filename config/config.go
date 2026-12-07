@@ -135,15 +135,15 @@ type brandingConfig struct {
 	// InstanceName is the one name a fork has to set. BadgeLabel, ReadmeCardTitle and
 	// ActivityTitle are derived from it whenever they are left empty, so nothing keeps
 	// advertising an upstream domain by default.
-	InstanceName    string `yaml:"instance_name" default:"Wakapi" env:"WAKAPI_BRANDING_INSTANCE_NAME"`
+	InstanceName    string `yaml:"instance_name" default:"KanuTime" env:"WAKAPI_BRANDING_INSTANCE_NAME"`
 	BadgeLabel      string `yaml:"badge_label" default:"" env:"WAKAPI_BRANDING_BADGE_LABEL"`
-	BadgeColor      string `yaml:"badge_color" default:"2F855A" env:"WAKAPI_BRANDING_BADGE_COLOR"`
+	BadgeColor      string `yaml:"badge_color" default:"7C5CFF" env:"WAKAPI_BRANDING_BADGE_COLOR"`
 	ReadmeCardTitle string `yaml:"readme_card_title" default:"" env:"WAKAPI_BRANDING_README_CARD_TITLE"`
-	// LogoUrl is rendered top left in the app. Anything the browser accepts as an image
+	// LogoUrl is rendered top left in the app; empty means the built-in KanuTime canoe. Anything the browser accepts as an image
 	// source works, including a data: uri, which is how an admin-uploaded svg is stored.
 	LogoUrl string `yaml:"logo_url" default:"" env:"WAKAPI_BRANDING_LOGO_URL"`
 	// FooterText and FooterUrl replace the version/database line the legacy footer showed.
-	FooterText string `yaml:"footer_text" default:"a wakapi fork" env:"WAKAPI_BRANDING_FOOTER_TEXT"`
+	FooterText string `yaml:"footer_text" default:"KanuTime · a wakapi fork" env:"WAKAPI_BRANDING_FOOTER_TEXT"`
 	FooterUrl  string `yaml:"footer_url" default:"https://github.com/niclas3332/wakapi" env:"WAKAPI_BRANDING_FOOTER_URL"`
 
 	ActivityTitle string `yaml:"activity_title" default:"" env:"WAKAPI_BRANDING_ACTIVITY_TITLE"`
@@ -153,10 +153,10 @@ type brandingConfig struct {
 	// Written without the leading '#': a default tag starting with one is dropped,
 	// because the value is parsed as yaml where '#' opens a comment. The hash is added
 	// back during validation, and a configured value may include it.
-	ActivityColorMinDark  string `yaml:"activity_color_min_dark" default:"242B3A" env:"WAKAPI_BRANDING_ACTIVITY_COLOR_MIN_DARK"`
-	ActivityColorMaxDark  string `yaml:"activity_color_max_dark" default:"047857" env:"WAKAPI_BRANDING_ACTIVITY_COLOR_MAX_DARK"`
-	ActivityColorMinLight string `yaml:"activity_color_min_light" default:"DCE3E1" env:"WAKAPI_BRANDING_ACTIVITY_COLOR_MIN_LIGHT"`
-	ActivityColorMaxLight string `yaml:"activity_color_max_light" default:"047857" env:"WAKAPI_BRANDING_ACTIVITY_COLOR_MAX_LIGHT"`
+	ActivityColorMinDark  string `yaml:"activity_color_min_dark" default:"242131" env:"WAKAPI_BRANDING_ACTIVITY_COLOR_MIN_DARK"`
+	ActivityColorMaxDark  string `yaml:"activity_color_max_dark" default:"FFC53D" env:"WAKAPI_BRANDING_ACTIVITY_COLOR_MAX_DARK"`
+	ActivityColorMinLight string `yaml:"activity_color_min_light" default:"ECE9F5" env:"WAKAPI_BRANDING_ACTIVITY_COLOR_MIN_LIGHT"`
+	ActivityColorMaxLight string `yaml:"activity_color_max_light" default:"7C5CFF" env:"WAKAPI_BRANDING_ACTIVITY_COLOR_MAX_LIGHT"`
 }
 
 type securityConfig struct {

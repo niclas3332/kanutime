@@ -3,7 +3,7 @@ import { useId } from 'react'
 import clsx from 'clsx'
 
 const controlClasses =
-  'w-full rounded border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-fg placeholder:text-fg-subtle transition-colors focus:border-ink-600 disabled:opacity-50'
+  'w-full rounded-control border border-ink-700 bg-ink-800 px-3 py-2 text-sm text-fg placeholder:text-fg-subtle transition-colors focus:border-ink-600 disabled:opacity-50'
 
 /**
  * A labelled control.
@@ -52,8 +52,8 @@ export function Button({ variant = 'secondary', className, ...props }: ButtonPro
     <button
       {...props}
       className={clsx(
-        'rounded px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50',
-        variant === 'primary' && 'bg-accent-strong text-white hover:bg-accent',
+        'rounded-control px-3 py-1.5 text-sm font-medium transition disabled:opacity-50',
+        variant === 'primary' && 'bg-accent text-on-accent hover:brightness-110',
         variant === 'secondary' &&
           'border border-ink-700 text-fg-muted hover:border-ink-600 hover:text-fg',
         // Destructive controls are outlined rather than filled: a solid red button

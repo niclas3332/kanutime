@@ -48,7 +48,7 @@ export function ApiKeyButton({ apiKey }: { apiKey: string }) {
       {open && (
         <>
           <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div className="absolute right-0 z-30 mt-2 w-80 rounded-lg border border-ink-700 bg-ink-850 p-3 shadow-xl">
+          <div className="absolute right-0 z-30 mt-2 w-80 rounded-panel border border-ink-700 bg-ink-850 p-3 shadow-xl">
             <p className="mb-2 text-xs text-fg-muted">
               Paste this into <code className="text-fg">~/.wakatime.cfg</code> as{' '}
               <code className="text-fg">api_key</code>.
@@ -68,7 +68,7 @@ export function ApiKeyButton({ apiKey }: { apiKey: string }) {
             <button
               type="button"
               onClick={copy}
-              className="mt-2 w-full rounded bg-accent-strong px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent"
+              className="mt-2 w-full rounded-control bg-accent px-3 py-1.5 text-xs font-medium text-on-accent transition hover:brightness-110"
             >
               {copied ? 'Copied' : 'Copy key'}
             </button>

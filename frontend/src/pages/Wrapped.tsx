@@ -82,7 +82,7 @@ export function WrappedPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-baseline gap-3 pb-2">
-        <h1 className="text-lg font-semibold text-fg">Wrapped</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-fg">Wrapped</h1>
         {years.length > 0 && (
           <div className="ml-auto flex flex-wrap gap-1" role="group" aria-label="Year">
             {years.map((option) => (
@@ -98,7 +98,7 @@ export function WrappedPage() {
                 className={clsx(
                   'tabular rounded px-3 py-1.5 text-sm transition-colors',
                   option === year
-                    ? 'bg-accent-strong text-white'
+                    ? 'bg-accent text-on-accent font-semibold'
                     : 'text-fg-muted hover:bg-ink-800 hover:text-fg',
                 )}
               >

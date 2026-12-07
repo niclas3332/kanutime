@@ -42,7 +42,7 @@ export function SubscriptionTab({ settings }: { settings: SettingsResponse }) {
               <form method="post" action={appUrl('/subscription/portal')}>
                 <button
                   type="submit"
-                  className="rounded bg-accent-strong px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent"
+                  className="rounded-control bg-accent px-3 py-1.5 text-sm font-medium text-on-accent transition hover:brightness-110"
                 >
                   Manage subscription
                 </button>
@@ -52,7 +52,7 @@ export function SubscriptionTab({ settings }: { settings: SettingsResponse }) {
             <form method="post" action={appUrl('/subscription/checkout')}>
               <button
                 type="submit"
-                className="rounded bg-accent-strong px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent"
+                className="rounded-control bg-accent px-3 py-1.5 text-sm font-medium text-on-accent transition hover:brightness-110"
               >
                 Subscribe for {settings.subscription_price} / month
               </button>

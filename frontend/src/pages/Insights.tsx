@@ -7,6 +7,7 @@ import { formatDate, formatDuration, formatDurationCompact, formatPercent } from
 import { Card } from '@/components/ui/Card'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/State'
 import { RangePicker } from '@/components/ui/RangePicker'
+import { useT } from '@/i18n'
 import { StatTile } from '@/components/ui/StatTile'
 import { RankedBars } from '@/components/charts/RankedBars'
 import { Heatmap } from '@/components/charts/Heatmap'
@@ -17,6 +18,7 @@ export function InsightsPage() {
   const [search] = useSearchParams()
   const params = useMemo(() => toApiParams(search), [search])
   const query = useInsights(params)
+  const t = useT()
 
   if (query.isError) {
     return (
@@ -32,9 +34,9 @@ export function InsightsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-fg">Insights</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-fg">{t('nav.insights')}</h1>
         <div className="ml-auto">
-          <RangePicker />
+          <RangePicker periodStart={data?.from} />
         </div>
       </div>
 

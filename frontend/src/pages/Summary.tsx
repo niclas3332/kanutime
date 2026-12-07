@@ -17,6 +17,7 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState, ErrorState, LoadingRows, Skeleton } from '@/components/ui/State'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { RangePicker } from '@/components/ui/RangePicker'
+import { useT } from '@/i18n'
 import { StatTile } from '@/components/ui/StatTile'
 import { ProjectHeader } from '@/components/ui/ProjectHeader'
 import { RankedBars } from '@/components/charts/RankedBars'
@@ -35,6 +36,7 @@ export function SummaryPage() {
   const timelineQuery = useTimeline(params)
   const hourlyQuery = useHourly(params)
   const { data: bootstrap } = useBootstrap()
+  const t = useT()
 
   const projectFilter = search.get('project') ?? ''
 
@@ -66,9 +68,9 @@ export function SummaryPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-fg">Dashboard</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-fg">{t('nav.dashboard')}</h1>
         <div className="ml-auto">
-          <RangePicker />
+          <RangePicker periodStart={summary?.from} />
         </div>
       </div>
 
@@ -139,7 +141,7 @@ export function SummaryPage() {
             action={
               <a
                 href={appUrl('/setup')}
-                className="rounded bg-accent-strong px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-accent"
+                className="rounded-control bg-accent px-3 py-1.5 text-sm font-medium text-on-accent transition hover:brightness-110"
               >
                 Connect an editor
               </a>

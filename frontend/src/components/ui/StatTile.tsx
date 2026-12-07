@@ -16,15 +16,15 @@ export function StatTile({ label, value, note, emphasis = false, small = false }
   return (
     <div
       className={clsx(
-        'min-w-0 rounded-lg border px-4 py-3',
+        'min-w-0 rounded-panel border px-4 py-3',
         emphasis ? 'border-accent/30 bg-accent-soft' : 'border-ink-700 bg-ink-850',
       )}
     >
       <div className="eyebrow">{label}</div>
       <div
         className={clsx(
-          'tabular mt-1 truncate font-medium text-fg',
-          emphasis ? 'text-2xl' : small ? 'text-base' : 'text-xl',
+          'tabular mt-1 truncate font-extrabold tracking-tight text-fg',
+          emphasis ? 'text-3xl' : small ? 'text-base' : 'text-2xl',
         )}
         title={typeof value === 'string' ? value : undefined}
       >

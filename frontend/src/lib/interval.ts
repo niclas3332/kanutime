@@ -34,6 +34,97 @@ export function intervalLabel(interval: string, from?: string, to?: string): str
   return INTERVAL_OPTIONS.find((o) => o.value === interval)?.label ?? interval
 }
 
+/*
+ * Dates in the url are plain YYYY-MM-DD days in the user's time zone, `to` exclusive
+ * (midnight after the range) - the same meaning the api gives them. Day arithmetic is
+ * done in UTC so a daylight saving switch cannot shift a day.
+ */
+type DateRange = { from: string; to: string }
+
+function parseDay(day: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(day)
+  if (!match) return null
+  return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+}
+
+function formatDay(date: Date): string {
+  return date.toISOString().slice(0, 10)
+}
+
+export function addDays(day: string, days: number): string {
+  const date = parseDay(day)
+  if (!date) return day
+  date.setUTCDate(date.getUTCDate() + days)
+  return formatDay(date)
+}
+
+function add(date: Date, unit: 'days' | 'months', n: number): Date {
+  const next = new Date(date)
+  if (unit === 'months') next.setUTCMonth(next.getUTCMonth() + n)
+  else next.setUTCDate(next.getUTCDate() + n)
+  return next
+}
+
+/** How far one step moves for each named interval (upstream #711). */
+const NAMED_STEPS: Record<string, ['days' | 'months', number]> = {
+  today: ['days', 1],
+  yesterday: ['days', 1],
+  week: ['days', 7],
+  month: ['months', 1],
+  year: ['months', 12],
+  last_7_days: ['days', 7],
+  last_30_days: ['days', 30],
+  last_6_months: ['months', 6],
+  last_12_months: ['months', 12],
+}
+
+/**
+ * The previous (-1) or next (+1) period, or null when there is none.
+ *
+ * A named interval steps by its own length from where it starts (`periodStart`, the
+ * `from` the api resolved), so a partial "this week" steps to the whole week before.
+ * A custom range spanning whole calendar months steps by months, any other by its
+ * length in days. "All time" has no neighbour, and a period that would start after
+ * `today` is not offered.
+ */
+export function shiftedRange(
+  search: URLSearchParams,
+  periodStart: string | undefined,
+  direction: -1 | 1,
+  today: string,
+): DateRange | null {
+  const customFrom = search.get('from')
+  const customTo = search.get('to')
+
+  let from: Date | null
+  let step: ['days' | 'months', number] | undefined
+  if (customFrom && customTo) {
+    from = parseDay(customFrom)
+    const to = parseDay(customTo)
+    if (!from || !to || to <= from) return null
+    step =
+      from.getUTCDate() === 1 && to.getUTCDate() === 1
+        ? ['months', (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + (to.getUTCMonth() - from.getUTCMonth())]
+        : ['days', Math.round((to.getTime() - from.getTime()) / 86_400_000)]
+  } else {
+    step = NAMED_STEPS[currentInterval(search)]
+    from = periodStart ? parseDay(periodStart) : null
+  }
+  if (!from || !step) return null
+
+  const [unit, size] = step
+  const nextFrom = add(from, unit, direction * size)
+  const range = { from: formatDay(nextFrom), to: formatDay(add(nextFrom, unit, size)) }
+  if (direction > 0 && range.from > today) return null
+  return range
+}
+
+/** Today in the browser's time zone as YYYY-MM-DD. */
+export function localToday(): string {
+  const now = new Date()
+  return formatDay(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())))
+}
+
 export function readIntervalCookie(): string | null {
   const match = document.cookie.match(new RegExp(`(?:^|; )${INTERVAL_COOKIE}=([^;]*)`))
   return match ? decodeURIComponent(match[1]) : null

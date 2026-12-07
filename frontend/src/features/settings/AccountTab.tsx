@@ -6,6 +6,7 @@ import { serverConfig } from '@/lib/bootstrap'
 import { formatDate } from '@/lib/format'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, Field, FormActions, Select, TextInput, Toggle } from '@/components/ui/Form'
+import { LANGUAGES, setLanguage, storedLanguage, useT, type Language } from '@/i18n'
 import { PasskeysCard } from './PasskeysCard'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -29,6 +30,7 @@ export function AccountTab({ settings }: { settings: SettingsResponse }) {
   return (
     <>
       <ProfileCard settings={settings} />
+      <LanguageCard />
       {isLocal && <PasswordCard />}
       <PasskeysCard settings={settings} />
       {serverConfig.features.invitesEnabled && <InviteCard />}
@@ -140,6 +142,37 @@ function ProfileCard({ settings }: { settings: SettingsResponse }) {
           Save profile
         </Button>
       </FormActions>
+    </Card>
+  )
+}
+
+/** Applies at once; stored in this browser only, so no save button. */
+function LanguageCard() {
+  const t = useT()
+  const [choice, setChoice] = useState<Language | ''>(storedLanguage() ?? '')
+
+  return (
+    <Card title={t('settings.language')}>
+      <Field label={t('settings.language')} hint={t('settings.languageHint')}>
+        {(id) => (
+          <Select
+            id={id}
+            value={choice}
+            onChange={(event) => {
+              const value = event.target.value as Language | ''
+              setChoice(value)
+              setLanguage(value || null)
+            }}
+          >
+            <option value="">{t('settings.languageAuto')}</option>
+            {LANGUAGES.map((language) => (
+              <option key={language.value} value={language.value}>
+                {language.label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
     </Card>
   )
 }

@@ -196,6 +196,9 @@ func (h *AppHandler) headBlock() []byte {
 	buf.WriteString(`<base href="`)
 	buf.WriteString(h.config.Server.BasePath + appAssetBase)
 	buf.WriteString(`">`)
+	// Absolute, because <base> points into the app bundle, not at the shared assets.
+	buf.WriteString(`<link rel="icon" type="image/svg+xml" href="` + h.config.Server.BasePath + `/assets/images/icon.svg">`)
+	buf.WriteString(`<link rel="manifest" href="` + h.config.Server.BasePath + `/assets/site.webmanifest">`)
 
 	payload, err := json.Marshal(h.serverConfig())
 	if err != nil {

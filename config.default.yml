@@ -87,19 +87,19 @@ db:
 # Visual identity of this instance. Every value below is only the default - an admin can
 # override any of them at runtime under Settings -> Admin, and those overrides win.
 branding:
-  instance_name: Wakapi                                 # name of this instance; badge_label, readme_card_title and activity_title are derived from it when left empty
+  instance_name: KanuTime                               # name of this instance; badge_label, readme_card_title and activity_title are derived from it when left empty
   badge_label:                                          # left-hand label of /api/badge/... (overridable per request via ?label=); defaults to the lower-cased instance name
-  badge_color: 2F855A                                   # default badge color (overridable per request via ?color=)
+  badge_color: 7C5CFF                                   # default badge color (overridable per request via ?color=)
   readme_card_title:                                    # title of the github-readme-stats card; defaults to "<instance name> Stats"
-  logo_url:                                             # image shown top left in the app; https url, absolute path or a data: uri
-  footer_text: a wakapi fork                            # footer note
+  logo_url:                                             # image shown top left in the app; https url, absolute path or a data: uri; empty means the built-in canoe
+  footer_text: KanuTime · a wakapi fork                 # footer note
   footer_url: https://github.com/niclas3332/wakapi      # where the footer note links to
   activity_title:                                       # tooltip of the attribution logo on the activity chart; defaults to the instance name
   activity_logo_url:                                    # attribution logo on the activity chart; empty means none, so an embedded chart pulls nothing from a foreign host
-  activity_color_min_dark: '#242B3A'                    # activity chart, dark theme, day without activity
-  activity_color_max_dark: '#047857'                    # activity chart, dark theme, busiest day
-  activity_color_min_light: '#DCE3E1'                   # activity chart, light theme, day without activity
-  activity_color_max_light: '#047857'                   # activity chart, light theme, busiest day
+  activity_color_min_dark: '#242131'                    # activity chart, dark theme, day without activity
+  activity_color_max_dark: '#FFC53D'                    # activity chart, dark theme, busiest day
+  activity_color_min_light: '#ECE9F5'                   # activity chart, light theme, day without activity
+  activity_color_max_light: '#7C5CFF'                   # activity chart, light theme, busiest day
 
 security:
   password_salt:                        # change this

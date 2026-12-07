@@ -1,7 +1,7 @@
 {
-  "name": "Wakapi",
-  "short_name": "Wakapi",
-  "description": "Wakapi is an open-source tool that helps you keep track of the time you have spent coding on different projects in different programming languages and more. Ideal for statistics freaks and anyone else.",
+  "name": "KanuTime",
+  "short_name": "KanuTime",
+  "description": "KanuTime keeps track of the time you spend coding: projects, languages, editors and AI agents. A self-hosted, WakaTime-compatible wakapi fork.",
   "icons": [
     {
       "src": "images/icon-192x192.png",
@@ -28,7 +28,7 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#2f855a",
-  "background_color": "#242B3A",
+  "theme_color": "#100f18",
+  "background_color": "#100f18",
   "display": "standalone"
 }

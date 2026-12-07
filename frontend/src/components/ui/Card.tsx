@@ -16,13 +16,13 @@ export function Card({ title, meta, actions, className, bodyClassName, children 
   return (
     <section
       className={clsx(
-        'rounded-lg border border-ink-700 bg-ink-850 shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset]',
+        'rounded-panel border border-ink-700 bg-ink-850',
         className,
       )}
     >
       {(title || actions) && (
         <header className="flex items-center gap-3 border-b border-ink-700 px-4 py-3">
-          <h2 className="text-sm font-semibold text-fg">{title}</h2>
+          <h2 className="text-sm font-bold text-fg">{title}</h2>
           {meta && <span className="eyebrow truncate">{meta}</span>}
           {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
         </header>
