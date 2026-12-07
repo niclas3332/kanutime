@@ -48,3 +48,25 @@ func TestBuildAggregates_UnknownModelAndAgents(t *testing.T) {
 	assert.Equal(t, 1, byAgent["codex-cli"].SessionCount)
 	assert.Equal(t, "claude", response.ByAgent[0].Agent, "sorted by tokens, largest first")
 }
+
+// Cursor, Windsurf or Copilot pick the model themselves and their plugins name none.
+// WakaTime prices such work at the product's default rate; the price table lists the
+// products for exactly that.
+func TestBuildAggregates_UnknownModelIsPricedByItsProduct(t *testing.T) {
+	stats := []*models.AIStatsDaily{
+		{Model: models.AIUnknownModel, Agent: "cursor", AIInputTokens: 1_000_000},
+		{Model: models.AIUnknownModel, Agent: "windsurf", AIInputTokens: 1_000_000},
+	}
+	response := &aiOverviewResponse{ByModel: []aiModelDTO{}, ByAgent: []aiAgentDTO{}, ByDay: []aiDayDTO{}, ByProject: []aiProjectDTO{}}
+
+	buildAggregates(response, stats, nil, models.DefaultAIPrices())
+
+	byAgent := map[string]aiAgentDTO{}
+	for _, entry := range response.ByAgent {
+		byAgent[entry.Agent] = entry
+	}
+	assert.True(t, byAgent["cursor"].Cost.Priced)
+	assert.InDelta(t, 2.00, byAgent["cursor"].Cost.Total, 0.0001, "cursor's default is grok 4.6 at $2 input")
+	assert.InDelta(t, 3.00, byAgent["windsurf"].Cost.Total, 0.0001, "windsurf's default is sonnet 4.6 at $3 input")
+	assert.Equal(t, int64(0), response.Totals.UnpricedTokens)
+}

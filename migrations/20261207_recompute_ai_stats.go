@@ -53,16 +53,22 @@ func recomputeAIStats(db *gorm.DB) error {
 	started := time.Now()
 	slog.Info("recomputing ai statistics, this runs in the background and may take a while", "num_users", len(users))
 
+	failed := 0
 	for _, user := range users {
 		if err := backfillUser(aiStatsService, heartbeatService, user); err != nil {
-			// One user's history must not stop the rest; the nightly job keeps the
-			// recent days current either way.
+			// One user's history must not stop the rest.
+			failed++
 			config.Log().Error("failed to recompute ai statistics for user", "userID", user.ID, "error", err)
 		}
 	}
 
-	slog.Info("finished recomputing ai statistics", "time_elapsed", time.Since(started))
-	setHasRun(recomputeAIStatsName, db)
+	slog.Info("finished recomputing ai statistics", "time_elapsed", time.Since(started), "failed_users", failed)
+	// The nightly job only continues from the last stored day, so a failed user would
+	// keep the old rows for good. Staying pending makes the next start try again;
+	// recomputing a user twice is harmless because ReplaceDay replaces each day.
+	if failed == 0 {
+		setHasRun(recomputeAIStatsName, db)
+	}
 	return nil
 }
 

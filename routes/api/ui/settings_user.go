@@ -51,6 +51,9 @@ func (h *SettingsHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// "" means the server's zone, so "" -> "Local" is not a change (upstream 347f1f4).
+	tzChanged := locationOrLocal(user.Location) != locationOrLocal(update.Location)
+
 	user.Email = update.Email
 	user.Location = update.Location
 	user.StartOfWeek = update.StartOfWeek
@@ -67,7 +70,31 @@ func (h *SettingsHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Summaries are cut at the user's midnight (muety/wakapi#975), so a new time zone
+	// makes every stored one wrong.
+	if tzChanged {
+		if !h.lockAggregation(user.ID) {
+			respondMessage(w, r, http.StatusOK, "Profile saved. A summary regeneration is running; please regenerate your summaries again once it has finished.")
+			return
+		}
+		go func(user *models.User) {
+			defer h.unlockAggregation(user.ID)
+			if err := h.regenerateSummaries(user); err != nil {
+				conf.Log().Error("failed to regenerate summaries after time zone change", "userID", user.ID, "error", err)
+			}
+		}(user)
+		respondMessage(w, r, http.StatusAccepted, "Profile saved. Your summaries are being regenerated for the new time zone, which may take a few minutes.")
+		return
+	}
+
 	respondMessage(w, r, http.StatusOK, "Profile saved.")
+}
+
+func locationOrLocal(location string) string {
+	if location == "" {
+		return "Local"
+	}
+	return location
 }
 
 type passwordRequest struct {

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
@@ -191,6 +192,76 @@ func TestSettings_WakatimeKeyRedirectIsRejected(t *testing.T) {
 	sut := NewSettingsHandler(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 
 	assert.False(t, sut.validateWakatimeKey("some-key", server.URL))
+}
+
+// The nightly aggregation holds the aggregation service's own lock. Starting a
+// regeneration then would delete every summary and fail to rebuild them.
+func TestSettings_RegenerationRespectsTheAggregationServiceLock(t *testing.T) {
+	aggregationMock := new(mocks.AggregationServiceMock)
+	aggregationMock.On("IsLocked", "alice").Return(true)
+	summaryMock := new(mocks.SummaryServiceMock)
+
+	sut := &SettingsHandler{config: config.Get(), aggregationSrvc: aggregationMock, summarySrvc: summaryMock}
+	rec := httptest.NewRecorder()
+	sut.RegenerateSummaries(rec, newJsonRequest(http.MethodPost, "/api/ui/data/regenerate", "", testUser()))
+
+	assert.Equal(t, http.StatusConflict, rec.Code)
+	summaryMock.AssertNotCalled(t, "DeleteByUser", mock.Anything)
+}
+
+// Summaries are cut at the user's midnight (muety/wakapi#975), so a new time zone makes
+// every stored one wrong. Upstream regenerates them on the change; so does the app.
+func TestSettings_TimeZoneChangeRegeneratesSummaries(t *testing.T) {
+	user := testUser() // Location UTC
+	userMock := new(mocks.UserServiceMock)
+	userMock.On("Update", user).Return(user, nil)
+	aggregationMock := new(mocks.AggregationServiceMock)
+	aggregationMock.On("IsLocked", "alice").Return(false)
+	regenerated := make(chan struct{})
+	aggregationMock.On("AggregateSummaries", mock.Anything, mock.Anything).
+		Run(func(mock.Arguments) { close(regenerated) }).
+		Return(nil)
+	summaryMock := new(mocks.SummaryServiceMock)
+	summaryMock.On("DeleteByUser", "alice").Return(nil)
+
+	sut := &SettingsHandler{config: config.Get(), userSrvc: userMock, aggregationSrvc: aggregationMock, summarySrvc: summaryMock}
+	rec := httptest.NewRecorder()
+	sut.UpdateProfile(rec, newJsonRequest(http.MethodPatch, "/api/ui/user/profile", `{"location":"Europe/Berlin","start_of_week":1}`, user))
+
+	assert.Equal(t, http.StatusAccepted, rec.Code)
+	select {
+	case <-regenerated:
+	case <-time.After(2 * time.Second):
+		t.Fatal("summaries were not regenerated after the time zone change")
+	}
+	summaryMock.AssertCalled(t, "DeleteByUser", "alice")
+}
+
+// Saving the profile with the same zone must not throw away and rebuild a whole history.
+func TestSettings_SameTimeZoneDoesNotRegenerate(t *testing.T) {
+	user := testUser()
+	userMock := new(mocks.UserServiceMock)
+	userMock.On("Update", user).Return(user, nil)
+	summaryMock := new(mocks.SummaryServiceMock)
+
+	sut := &SettingsHandler{config: config.Get(), userSrvc: userMock, summarySrvc: summaryMock}
+	rec := httptest.NewRecorder()
+	sut.UpdateProfile(rec, newJsonRequest(http.MethodPatch, "/api/ui/user/profile", `{"location":"UTC","start_of_week":1}`, user))
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	summaryMock.AssertNotCalled(t, "DeleteByUser", mock.Anything)
+}
+
+// Deleting data while a regeneration rebuilds it would leave a half-filled history.
+func TestSettings_ClearDataIsLockedLikeRegeneration(t *testing.T) {
+	sut := settingsHandler()
+	user := testUser()
+	assert.True(t, sut.lockAggregation(user.ID))
+
+	rec := httptest.NewRecorder()
+	sut.ClearData(rec, newJsonRequest(http.MethodPost, "/api/ui/data/clear", "", user))
+
+	assert.Equal(t, http.StatusConflict, rec.Code)
 }
 
 // Only one regeneration per user may run at a time; a second request is a conflict,

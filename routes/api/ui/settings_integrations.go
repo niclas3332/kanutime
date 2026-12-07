@@ -233,7 +233,14 @@ func (h *SettingsHandler) ClearData(w http.ResponseWriter, r *http.Request) {
 
 	conf.Log().Request(r).Info("user requested to delete all data", "userID", user.ID)
 
+	// Deleting while a regeneration rebuilds the summaries would leave half of them.
+	if !h.lockAggregation(user.ID) {
+		respondError(w, r, http.StatusConflict, "a summary regeneration or data deletion is already running, please try again later")
+		return
+	}
+
 	go func(user *models.User) {
+		defer h.unlockAggregation(user.ID)
 		if err := h.summarySrvc.DeleteByUser(user.ID); err != nil {
 			conf.Log().Error("failed to clear summaries", "userID", user.ID, "error", err)
 		}

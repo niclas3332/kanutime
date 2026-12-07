@@ -25,6 +25,37 @@ func TestAIPrices_UnknownVersionUsesNewest(t *testing.T) {
 	assert.Equal(t, 2.00, price.Input, "sonnet 5 is the newest configured version")
 }
 
+// Without a version WakaTime uses the row it marks as the model's default. Sorting the
+// keys does not find it: "6-sol" sorts above "6.2-astra", which is 4x cheaper.
+func TestAIPrices_UnknownVersionUsesWakaTimesDefaultRow(t *testing.T) {
+	table := DefaultAIPrices()
+
+	for model, defaultVersion := range map[string]string{
+		"gpt":     "6.2-astra",
+		"qwen":    "3.8-27b",
+		"copilot": "5.3-codex",
+		"opus":    "5.5",
+		"fable":   "5.2",
+		"gemini":  "4-neon",
+		"grok":    "4.6",
+	} {
+		want, ok := table.Lookup(model, defaultVersion)
+		require.True(t, ok, model)
+		got, _ := table.Lookup(model, "")
+		assert.Equal(t, want, got, model)
+	}
+}
+
+// A default the operator deleted from the table must not leave the model unpriced.
+func TestAIPrices_RemovedDefaultRowFallsBackToNewest(t *testing.T) {
+	table := AIPriceTable{"gpt": {"5.4": {Input: 2.5}, "5.5": {Input: 5}}}
+
+	price, ok := table.Lookup("gpt", "")
+
+	require.True(t, ok)
+	assert.Equal(t, 5.0, price.Input)
+}
+
 func TestAIPrices_NewestVersionComparesNumerically(t *testing.T) {
 	table := AIPriceTable{"model": {
 		"9":  {Input: 9},

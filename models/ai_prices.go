@@ -37,8 +37,9 @@ type AICost struct {
 //   - prices are per model and version;
 //   - a version with a suffix the table does not list ("6-astra-high", the reasoning
 //     effort) is priced as the longest listed version it starts with ("6-astra");
-//   - if the version cannot be determined, the model's most recent configured price is
-//     used;
+//   - if the version cannot be determined, the row WakaTime marks as the model's default
+//     is used (aiDefaultVersions); if the table has no such row, the most recent
+//     configured version;
 //   - if no cached-input price is configured, the normal input price applies - no
 //     discount is assumed on the operator's behalf.
 func (t AIPriceTable) Lookup(model, version string) (AIModelPrice, bool) {
@@ -57,6 +58,9 @@ func (t AIPriceTable) Lookup(model, version string) (AIModelPrice, bool) {
 		}
 		candidate = candidate[:cut]
 		price, ok = versions[candidate]
+	}
+	if !ok {
+		price, ok = versions[aiDefaultVersions[strings.ToLower(model)]]
 	}
 	if !ok {
 		price, ok = versions[newestVersion(versions)]
@@ -87,6 +91,20 @@ func (t AIPriceTable) Cost(model, version string, inputTokens, cachedInputTokens
 	}
 	cost.Total = cost.Input + cost.CachedInput + cost.Output
 	return cost
+}
+
+// aiDefaultVersions are the rows https://wakatime.com/faq#ai-model-cost marks as
+// "default" (read 2026-12-07). Sorting the version keys does not find them: "6-sol"
+// sorts above "6.2-astra". Kept apart from the price table so an operator's stored
+// table needs no new field; a default the operator removed falls back to the newest.
+var aiDefaultVersions = map[string]string{
+	"opus": "5.5", "sonnet": "5.5", "haiku": "5.5", "fable": "5.2", "mythos": "5.2",
+	"gpt": "6.2-astra", "grok": "4.6", "gemini": "4-neon", "qwen": "3.8-27b",
+	"amp": "opus-5.5", "cody": "sonnet-5.5", "copilot": "5.3-codex", "cursor": "grok-4.6",
+	"opencode": "sonnet-4.6",
+	"cline":    "sonnet-4.6", "continue": "sonnet-4.6", "goose": "sonnet-4.6", "kiro": "sonnet-4.6",
+	"pi": "sonnet-4.6", "qoder": "sonnet-4.6", "roo": "sonnet-4.6", "roo code": "sonnet-4.6",
+	"windsurf": "sonnet-4.6",
 }
 
 // newestVersion picks the highest version key, comparing numeric segments as numbers so

@@ -75,6 +75,27 @@ func TestRecomputeAIStats_ReplacesRowsBuiltWithTheOldResolution(t *testing.T) {
 	assert.True(t, hasRun("20261207-recompute_ai_stats", db))
 }
 
+// A user whose recompute failed (lost connection, deadlock with the nightly job) would
+// keep the old rows for good, because the nightly job only continues from the last
+// stored day. So the migration stays pending and the next start tries again; the
+// failure itself is never fatal.
+func TestRecomputeAIStats_StaysPendingWhenAUserFailed(t *testing.T) {
+	db := recomputeTestDb(t)
+	setHasRun("20260819-backfill_ai_stats", db)
+	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	heartbeat := &models.Heartbeat{
+		UserID: "alice", Entity: "/tmp/main.go", Type: "file", Category: models.AICategory, Project: "wakapi",
+		Editor: "Claude", AIModel: "Opus", AIInputTokens: 42,
+		Time: models.CustomTime(day.Add(10 * time.Hour)), CreatedAt: models.CustomTime(day),
+	}
+	require.NoError(t, db.Create(heartbeat.Hashed()).Error)
+	require.NoError(t, db.Migrator().DropTable(&models.AIStatsDaily{}), "makes every write fail")
+
+	require.NoError(t, recomputeAIStats(db))
+
+	assert.False(t, hasRun("20261207-recompute_ai_stats", db))
+}
+
 // On an instance where the first backfill has not run yet, that backfill builds the
 // tables with the current code anyway. Running both would read the history twice.
 func TestRecomputeAIStats_SkipsWhenTheFirstBackfillIsStillPending(t *testing.T) {

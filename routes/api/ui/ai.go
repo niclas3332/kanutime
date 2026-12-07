@@ -234,6 +234,11 @@ func buildAggregates(response *aiOverviewResponse, stats []*models.AIStatsDaily,
 		// row belongs to. Summing first and pricing once would use one model's rate for
 		// everything.
 		cost := prices.Cost(row.Model, row.ModelVersion, row.AIInputTokens, row.AICachedInputTokens, row.AIOutputTokens)
+		// Products that pick the model themselves (Cursor, Windsurf, Copilot) report
+		// none; WakaTime prices that work at the product's default rate.
+		if row.Model == models.AIUnknownModel {
+			cost = prices.Cost(row.Agent, "", row.AIInputTokens, row.AICachedInputTokens, row.AIOutputTokens)
+		}
 
 		addLines(&response.Totals.Lines, row)
 		addTokens(&response.Totals.Tokens, row)

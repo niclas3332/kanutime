@@ -153,7 +153,12 @@ func respondMessage(w http.ResponseWriter, r *http.Request, status int, message 
 	helpers.RespondJSON(w, r, status, &messageResponse{Message: message})
 }
 
+// lockAggregation also respects the aggregation service's own lock, held by the nightly
+// run: regenerating then would delete every summary and fail to rebuild them.
 func (h *SettingsHandler) lockAggregation(userId string) bool {
+	if h.aggregationSrvc != nil && h.aggregationSrvc.IsLocked(userId) {
+		return false
+	}
 	_, running := h.aggregationLocks.LoadOrStore(userId, true)
 	return !running
 }
