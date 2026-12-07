@@ -117,10 +117,12 @@ type aiDayDTO struct {
 }
 
 type aiProjectDTO struct {
-	Project string        `json:"project"`
-	Lines   aiLinesDTO    `json:"lines"`
-	Tokens  aiTokensDTO   `json:"tokens"`
-	Cost    models.AICost `json:"cost"`
+	Project      string        `json:"project"`
+	Lines        aiLinesDTO    `json:"lines"`
+	Tokens       aiTokensDTO   `json:"tokens"`
+	Cost         models.AICost `json:"cost"`
+	PromptCount  int           `json:"prompt_count"`
+	SessionCount int           `json:"session_count"`
 }
 
 type aiOverviewResponse struct {
@@ -300,13 +302,21 @@ func buildAggregates(response *aiOverviewResponse, stats []*models.AIStatsDaily,
 		addLines(&project.Lines, row)
 		addTokens(&project.Tokens, row)
 		addCost(&project.Cost, cost)
+		project.PromptCount += row.PromptCount
 	}
 
 	// Sessions are counted from their own table so one spanning two projects counts once.
 	seen := map[string]bool{}
 	sessionsByModel := map[string]int{}
 	sessionsByAgent := map[string]int{}
+	// Per project a session counts once for every project it touched.
+	seenInProject := map[[2]string]bool{}
+	sessionsByProject := map[string]int{}
 	for _, session := range sessions {
+		if key := [2]string{session.Project, session.SessionID}; !seenInProject[key] {
+			seenInProject[key] = true
+			sessionsByProject[session.Project]++
+		}
 		if seen[session.SessionID] {
 			continue
 		}
@@ -339,7 +349,8 @@ func buildAggregates(response *aiOverviewResponse, stats []*models.AIStatsDaily,
 		return response.ByDay[i].Date.Before(response.ByDay[j].Date)
 	})
 
-	for _, project := range byProject {
+	for name, project := range byProject {
+		project.SessionCount = sessionsByProject[name]
 		response.ByProject = append(response.ByProject, *project)
 	}
 	sort.Slice(response.ByProject, func(i, j int) bool {

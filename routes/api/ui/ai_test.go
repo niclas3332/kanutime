@@ -70,3 +70,31 @@ func TestBuildAggregates_UnknownModelIsPricedByItsProduct(t *testing.T) {
 	assert.InDelta(t, 3.00, byAgent["windsurf"].Cost.Total, 0.0001, "windsurf's default is sonnet 4.6 at $3 input")
 	assert.Equal(t, int64(0), response.Totals.UnpricedTokens)
 }
+
+// Project cards show prompts and sessions per project. A session that touched two
+// projects counts once for each of them.
+func TestBuildAggregates_PromptsAndSessionsPerProject(t *testing.T) {
+	stats := []*models.AIStatsDaily{
+		{Project: "kanu", Model: "opus", Agent: "claude", PromptCount: 3},
+		{Project: "kanu", Model: "opus", Agent: "claude", PromptCount: 2},
+		{Project: "boat", Model: "gpt", Agent: "codex-cli", PromptCount: 1},
+	}
+	sessions := []*models.AISessionDaily{
+		{SessionID: "s1", Project: "kanu", Model: "opus", Agent: "claude"},
+		{SessionID: "s1", Project: "boat", Model: "opus", Agent: "claude"},
+		{SessionID: "s2", Project: "kanu", Model: "opus", Agent: "claude"},
+		{SessionID: "s2", Project: "kanu", Model: "opus", Agent: "claude"},
+	}
+	response := &aiOverviewResponse{ByModel: []aiModelDTO{}, ByAgent: []aiAgentDTO{}, ByDay: []aiDayDTO{}, ByProject: []aiProjectDTO{}}
+
+	buildAggregates(response, stats, sessions, models.DefaultAIPrices())
+
+	byProject := map[string]aiProjectDTO{}
+	for _, entry := range response.ByProject {
+		byProject[entry.Project] = entry
+	}
+	assert.Equal(t, 5, byProject["kanu"].PromptCount)
+	assert.Equal(t, 2, byProject["kanu"].SessionCount)
+	assert.Equal(t, 1, byProject["boat"].SessionCount)
+	assert.Equal(t, 2, response.Totals.SessionCount, "the total still counts s1 once")
+}

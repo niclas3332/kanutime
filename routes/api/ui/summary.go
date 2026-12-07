@@ -109,6 +109,28 @@ type summaryResponse struct {
 	OSColors            map[string]string `json:"os_colors"`
 	UserFirstData       time.Time         `json:"user_first_data"`
 	DataRetentionMonths int               `json:"data_retention_months"`
+	// Previous is the period this range is compared against, or null when there is
+	// none (all time). The client loads it with the same filters.
+	Previous *rangeDTO `json:"previous"`
+}
+
+type rangeDTO struct {
+	From time.Time `json:"from"`
+	To   time.Time `json:"to"`
+}
+
+// previousRangeFor resolves the comparison period. intervalParam is the raw
+// "interval" query value, empty for a custom from/to range.
+func previousRangeFor(intervalParam string, from, to time.Time) *rangeDTO {
+	var interval *models.IntervalKey
+	if intervalParam != "" {
+		interval = helpers.MustParseInterval(intervalParam)
+	}
+	prevFrom, prevTo, ok := helpers.PreviousPeriod(interval, from, to)
+	if !ok {
+		return nil
+	}
+	return &rangeDTO{From: prevFrom, To: prevTo}
 }
 
 // Get returns the summary for the requested range plus everything the dashboard
@@ -161,6 +183,7 @@ func (h *SummaryHandler) Get(w http.ResponseWriter, r *http.Request) {
 		OSColors:            su.FilterColors(h.config.App.GetOSColors(), summary.OperatingSystems),
 		UserFirstData:       firstData,
 		DataRetentionMonths: h.config.App.DataRetentionMonths,
+		Previous:            previousRangeFor(r.URL.Query().Get("interval"), params.From, params.To),
 	})
 }
 

@@ -241,3 +241,23 @@ func TestSummary_RequiresPrincipal(t *testing.T) {
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, "%s must require a principal", name)
 	}
 }
+
+// The dashboard compares a range with the period before it; the server decides what
+// that is, because it knows the user's week start and time zone.
+func TestSummary_PreviousRange(t *testing.T) {
+	from := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 12, 9, 15, 0, 0, 0, time.UTC)
+
+	week := previousRangeFor("week", from, to)
+	if assert.NotNil(t, week) {
+		assert.Equal(t, from.AddDate(0, 0, -7), week.From)
+		assert.Equal(t, to.AddDate(0, 0, -7), week.To)
+	}
+
+	custom := previousRangeFor("", from, to)
+	if assert.NotNil(t, custom) {
+		assert.Equal(t, to, custom.To.Add(to.Sub(from)))
+	}
+
+	assert.Nil(t, previousRangeFor("any", from, to), "all time has nothing before it")
+}
