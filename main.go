@@ -71,6 +71,7 @@ var (
 	apiKeyRepository          repositories.IApiKeyRepository
 	webAuthnRepository        repositories.IWebAuthnRepository
 	aiStatsRepository         *repositories.AIStatsRepository
+	goalRepository            repositories.IGoalRepository
 )
 
 var (
@@ -95,6 +96,7 @@ var (
 	apiKeyService          services.IApiKeyService
 	webAuthnService        services.IWebAuthnService
 	aiStatsService         services.IAIStatsService
+	goalService            services.IGoalService
 )
 
 // TODO: Refactor entire project to be structured after business domains
@@ -187,6 +189,7 @@ func main() {
 	apiKeyRepository = repositories.NewApiKeyRepository(db)
 	webAuthnRepository = repositories.NewWebAuthnRepository(db)
 	aiStatsRepository = repositories.NewAIStatsRepository(db)
+	goalRepository = repositories.NewGoalRepository(db)
 
 	// Services
 	mailService = mail.NewMailService()
@@ -209,6 +212,7 @@ func main() {
 	housekeepingService = services.NewHousekeepingService(userService, heartbeatService, durationService, projectService, summaryService, aliasRepository) // can pass any repo here
 	miscService = services.NewMiscService(userService, heartbeatService, summaryService, keyValueService, mailService)
 	webAuthnService = services.NewWebAuthnService(webAuthnRepository)
+	goalService = services.NewGoalService(goalRepository)
 
 	if config.App.LeaderboardEnabled {
 		leaderboardService = services.NewLeaderboardService(leaderboardRepository, summaryService, userService)
@@ -247,6 +251,7 @@ func main() {
 	uiLeaderboardHandler := condition.Ternary[bool, routes.Handler](config.App.LeaderboardEnabled, uiRoutes.NewLeaderboardHandler(leaderboardService), routes.NewNoopHandler())
 	uiAIHandler := uiRoutes.NewAIHandler(aiStatsService, summaryService, heartbeatService)
 	uiInsightsHandler := uiRoutes.NewInsightsHandler(summaryService, heartbeatService, aiStatsService)
+	uiGoalsHandler := uiRoutes.NewGoalsHandler(goalService, summaryService, heartbeatService)
 	uiSettingsHandler := uiRoutes.NewSettingsHandler(userService, heartbeatService, durationService, summaryService, aliasService, aggregationService, languageMappingService, projectLabelService, keyValueService, mailService, apiKeyService, webAuthnService, brandingService)
 
 	// Compat Handlers
@@ -386,6 +391,7 @@ func main() {
 	uiSettingsHandler.RegisterRoutes(uiApiRouter)
 	uiAIHandler.RegisterRoutes(uiApiRouter)
 	uiInsightsHandler.RegisterRoutes(uiApiRouter)
+	uiGoalsHandler.RegisterRoutes(uiApiRouter)
 
 	// Static Routes
 	// https://github.com/golang/go/issues/43431

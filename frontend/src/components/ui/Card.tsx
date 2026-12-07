@@ -16,7 +16,7 @@ export function Card({ title, meta, actions, className, bodyClassName, children 
   return (
     <section
       className={clsx(
-        'rounded-panel border border-ink-700 bg-ink-850',
+        'min-w-0 rounded-panel border border-ink-700 bg-ink-850',
         className,
       )}
     >

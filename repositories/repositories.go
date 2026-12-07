@@ -97,6 +97,15 @@ type ILanguageMappingRepository interface {
 	Delete(uint) error
 }
 
+type IGoalRepository interface {
+	IBaseRepository
+	GetByUser(string) ([]*models.Goal, error)
+	GetById(uint) (*models.Goal, error)
+	Insert(*models.Goal) (*models.Goal, error)
+	Update(*models.Goal) (*models.Goal, error)
+	Delete(uint) error
+}
+
 type IProjectLabelRepository interface {
 	IBaseRepository
 	GetAll() ([]*models.ProjectLabel, error)

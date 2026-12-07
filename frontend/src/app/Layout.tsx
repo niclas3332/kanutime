@@ -33,6 +33,7 @@ const GROUPS: NavGroup[] = [
       { to: '/summary', label: 'nav.dashboard', icon: 'dashboard' },
       { to: '/projects', label: 'nav.projects', icon: 'projects' },
       { to: '/insights', label: 'nav.insights', icon: 'insights' },
+      { to: '/goals', label: 'nav.goals', icon: 'goals' },
       {
         to: '/leaderboard',
         label: 'nav.leaderboard',

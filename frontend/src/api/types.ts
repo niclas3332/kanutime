@@ -395,3 +395,31 @@ export type AIPricesResponse = {
   defaults: AIPriceTable
   customized: boolean
 }
+
+export type GoalPeriodName = 'day' | 'week'
+export type GoalDirection = 'at_least' | 'at_most'
+export type GoalScope = '' | 'project' | 'language' | 'label' | 'category'
+export type GoalState = 'reached' | 'missed' | 'open' | 'off'
+
+export type GoalInput = {
+  title: string
+  period: GoalPeriodName
+  target_seconds: number
+  direction: GoalDirection
+  scope_type: GoalScope
+  scope_value: string
+  /** Bit set over Date.getDay(): bit 0 is Sunday. */
+  weekdays: number
+}
+
+export type Goal = GoalInput & {
+  id: number
+  progress: {
+    current_seconds: number
+    /** For an "at most" goal: still within the limit. */
+    reached: boolean
+    applies_now: boolean
+    streak: number
+    history: { from: string; seconds: number; state: GoalState }[]
+  }
+}

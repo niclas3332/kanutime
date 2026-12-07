@@ -99,6 +99,14 @@ type ILanguageMappingService interface {
 	Delete(mapping *models.LanguageMapping) error
 }
 
+type IGoalService interface {
+	GetByUser(string) ([]*models.Goal, error)
+	GetById(uint) (*models.Goal, error)
+	Create(*models.Goal) (*models.Goal, error)
+	Update(*models.Goal) (*models.Goal, error)
+	Delete(*models.Goal) error
+}
+
 type IProjectLabelService interface {
 	GetById(uint) (*models.ProjectLabel, error)
 	GetByUser(string) ([]*models.ProjectLabel, error)

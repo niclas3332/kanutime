@@ -5,6 +5,7 @@ import {
   useAIOverview,
   useBlocks,
   useBootstrap,
+  useGoals,
   useHourly,
   useInsights,
   useProjects,
@@ -113,6 +114,7 @@ export function SummaryPage() {
   const timelineQuery = useTimeline(params)
   const hourlyQuery = useHourly(params)
   const projectsQuery = useProjects(1, 100, '')
+  const goalsQuery = useGoals()
   const { data: bootstrap } = useBootstrap()
 
   const projectFilter = search.get('project') ?? ''
@@ -126,6 +128,11 @@ export function SummaryPage() {
   const total = sumSeconds(summary?.projects)
   const previousTotal = previousSummary ? sumSeconds(previousSummary.projects) : undefined
 
+  // The "today" tile measures against the first daily goal without a scope that
+  // applies today; scoped goals do not describe the whole day.
+  const dailyGoal = goalsQuery.data?.find(
+    (goal) => goal.period === 'day' && goal.direction === 'at_least' && !goal.scope_type && goal.progress.applies_now,
+  )
   const todayBlocks = todayQuery.data?.blocks ?? []
   const todayTotal = todayQuery.data?.total_seconds ?? 0
   const todayFirst = todayBlocks.length ? todayBlocks[0].start : null
@@ -230,6 +237,24 @@ export function SummaryPage() {
               todayFirst && todayLast && todayTotal > 0
                 ? t('kpi.todayNote', { first: formatTime(todayFirst), last: formatTime(todayLast) })
                 : t('kpi.todayNone')
+            }
+            footer={
+              dailyGoal ? (
+                <div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-ink-750">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width: `${Math.min(todayTotal / dailyGoal.target_seconds, 1) * 100}%` }}
+                    />
+                  </div>
+                  <div className="tabular mt-1 text-[11px] text-fg-subtle">
+                    {t('kpi.goal', {
+                      target: formatDurationCompact(dailyGoal.target_seconds),
+                      share: Math.round((todayTotal / dailyGoal.target_seconds) * 100),
+                    })}
+                  </div>
+                </div>
+              ) : undefined
             }
           />
           <StatTile

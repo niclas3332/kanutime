@@ -3,6 +3,8 @@ package routes
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -104,4 +106,23 @@ func TestApp_HeadBlockLinksTheIcon(t *testing.T) {
 
 	assert.Contains(t, head, `<link rel="icon" type="image/svg+xml" href="/wakapi/assets/images/icon.svg">`)
 	assert.Contains(t, head, `<link rel="manifest" href="/wakapi/assets/site.webmanifest">`)
+}
+
+// Every page of the React router must be served by the server too, or a reload on it
+// answers 404.
+func TestApp_ServesEveryClientRoute(t *testing.T) {
+	source, err := os.ReadFile("../frontend/src/app/router.tsx")
+	if err != nil {
+		t.Skip("frontend sources not available")
+	}
+	paths := regexp.MustCompile(`path: '([a-z-]+)'`).FindAllStringSubmatch(string(source), -1)
+	assert.NotEmpty(t, paths)
+	// The leaderboard is mounted on its own, because it can be public.
+	mountedSeparately := map[string]bool{"/leaderboard": true}
+	for _, match := range paths {
+		if mountedSeparately["/"+match[1]] {
+			continue
+		}
+		assert.Contains(t, appRoutes, "/"+match[1], "router.tsx has /%s, appRoutes does not", match[1])
+	}
 }

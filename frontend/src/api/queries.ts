@@ -6,6 +6,7 @@ import type {
   AIFilesResponse,
   AIOverviewResponse,
   BlocksResponse,
+  Goal,
   BootstrapResponse,
   HourlyResponse,
   InsightsResponse,
@@ -164,6 +165,19 @@ export function useLeaderboard(by: string, key: string) {
       })
       // top_keys is nil unless an aggregation is active, and Go marshals nil as null.
       return { ...data, items: data.items ?? [], top_keys: data.top_keys ?? [] }
+    },
+  })
+}
+
+export function useGoals() {
+  return useQuery({
+    queryKey: ['goals'],
+    queryFn: async ({ signal }) => {
+      const data = await request<{ goals: Goal[] | null }>('/goals', { signal })
+      return (data.goals ?? []).map((goal) => ({
+        ...goal,
+        progress: { ...goal.progress, history: goal.progress.history ?? [] },
+      }))
     },
   })
 }

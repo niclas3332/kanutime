@@ -59,6 +59,7 @@ var appRoutes = []string{
 	"/insights",
 	"/wrapped",
 	"/ai",
+	"/goals",
 }
 
 // appShell is the pre-split entry document: everything before the marker and
