@@ -1,6 +1,8 @@
 package services
 
 import (
+	"regexp"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +15,37 @@ import (
 	"github.com/muety/wakapi/mocks"
 	"github.com/muety/wakapi/models"
 )
+
+// The app shrinks the chart to its card width with height:auto. Without a viewBox the
+// svg's content does not scale with it, so the box shrinks and the lower weekday rows
+// are cut off - at 900px only five of seven rows were visible.
+func TestActivityService_ChartScalesWithItsBox(t *testing.T) {
+	config.Set(config.Empty())
+	user := &models.User{ID: "alice", Location: "Europe/Berlin"}
+
+	summaryMock := new(mocks.SummaryServiceMock)
+	summaryMock.On("Aliased", mock.Anything, mock.Anything, user, mock.Anything, mock.Anything, mock.Anything, false).
+		Return(models.NewEmptySummary(), nil)
+	branding := mocks.NewStaticBrandingServiceMock(&models.Branding{
+		ActivityColorMinDark: "#242B3A", ActivityColorMaxDark: "#047857",
+		ActivityColorMinLight: "#DCE3E1", ActivityColorMaxLight: "#047857",
+	})
+
+	chart, err := NewActivityService(summaryMock, branding).GetChart(user, ChartOptions{Interval: models.IntervalPast12Months, SkipCache: true})
+	require.NoError(t, err)
+
+	root := regexp.MustCompile(`<svg width="([0-9.]+)" height="([0-9.]+)"[^>]*>`).FindStringSubmatch(chart)
+	require.Len(t, root, 3, "chart has an svg root with width and height")
+	width, _ := strconv.ParseFloat(root[1], 64)
+	height, _ := strconv.ParseFloat(root[2], 64)
+
+	viewBox := regexp.MustCompile(`viewBox="0 0 ([0-9.]+) ([0-9.]+)"`).FindStringSubmatch(root[0])
+	require.Len(t, viewBox, 3, "svg root needs a viewBox")
+	vbWidth, _ := strconv.ParseFloat(viewBox[1], 64)
+	vbHeight, _ := strconv.ParseFloat(viewBox[2], 64)
+	assert.Equal(t, width, vbWidth)
+	assert.Equal(t, height, vbHeight)
+}
 
 // The project chart fetches every day in parallel. Aliased resolves aliases into the
 // filter it is given, which writes to the filter's maps, so one filter shared by all

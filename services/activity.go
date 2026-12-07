@@ -162,7 +162,9 @@ func (s *ActivityService) getChartPastYear(user *models.User, opts ChartOptions)
 	buf := &bytes.Buffer{}
 
 	canvas := svg.New(buf)
-	canvas.Start(w, h)
+	// The viewBox lets the chart scale when a page shrinks it (the app does, to its card
+	// width). Without it the content keeps its size and the lower rows are cut off.
+	canvas.Start(w, h, fmt.Sprintf(`viewBox="0 0 %.2f %.2f"`, w, h))
 	// Every rule is scoped to the chart's own group. A <style> element inside an svg is
 	// document-scoped once the svg is inlined into a page, so bare "text" and "rect"
 	// selectors would repaint every other chart on that page.
