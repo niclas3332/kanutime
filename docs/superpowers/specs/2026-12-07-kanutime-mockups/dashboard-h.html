@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wakapi – design directions v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Geist:wght@400..800&family=Geist+Mono:wght@400..700&display=swap" rel="stylesheet">
+<style>
+  html,body { margin:0; background:#0b0b0d; color:#ddd; font-family:system-ui, sans-serif; }
+  .intro { max-width:1440px; margin:0 auto; padding:28px 24px 8px; }
+  .intro h1 { margin:0 0 6px; font-size:24px; color:#fff; }
+  .intro p { margin:0; color:#aaa; line-height:1.5; max-width:900px; }
+  .opt { max-width:1440px; margin:26px auto 40px; padding:0 24px; }
+  .opt > header { display:flex; align-items:baseline; gap:14px; margin-bottom:10px; cursor:pointer; }
+  .opt > header .letter { font:700 14px system-ui; background:#fff; color:#000; border-radius:6px; padding:3px 9px; }
+  .opt > header h2 { margin:0; color:#fff; font-size:20px; }
+  .opt > header p { margin:0; color:#aaa; }
+  .opt.selected > header .letter { background:#3ddc84; }
+  .frame { border:1px solid #2a2a2e; overflow:hidden; }
+  svg text { font-family:inherit; }
+
+  /* shared layout */
+  .app { display:flex; min-height:1080px; font-size:13px; }
+  .app * { box-sizing:border-box; }
+  .side { width:208px; flex:none; padding:20px 12px; display:flex; flex-direction:column; gap:1px; }
+  .logo { font-weight:800; font-size:17px; padding:0 8px 20px; display:flex; align-items:center; gap:9px; }
+  .grp { font-size:11px; padding:16px 8px 6px; }
+  .nav { display:flex; align-items:center; gap:10px; padding:7px 8px; }
+  .nav svg { width:16px; height:16px; flex:none; }
+  .nav .cnt { margin-left:auto; font-size:11px; }
+  .main { flex:1; min-width:0; padding:22px 28px 28px; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; gap:20px; }
+  .grid { display:grid; gap:12px; }
+  .panel { padding:14px 16px; min-width:0; }
+  .ptitle { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
+  .kpi .v { font-size:28px; font-weight:700; letter-spacing:-.03em; line-height:1.1; }
+  .kpi .dl { font-size:12px; margin-top:2px; }
+  .hbar { display:grid; grid-template-columns:120px 1fr 56px; align-items:center; gap:10px; margin:6px 0; }
+  .hbar .n { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hbar .track { height:8px; }
+  .hbar .fill { height:100%; }
+  .hbar .h { text-align:right; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:10px; font-size:12px; }
+  .legend i { display:inline-block; width:9px; height:9px; margin-right:6px; vertical-align:0; }
+  .insight { display:flex; gap:10px; align-items:flex-start; padding:9px 0; }
+  .insight + .insight { border-top:1px solid var(--line); }
+  .insight .ic { width:26px; height:26px; flex:none; display:grid; place-items:center; font-size:13px; }
+
+  /* ===== G: Control Room ===== */
+  .g { --bg:#111214; --panel:#17181b; --line:#26282d; --fg:#eceef1; --mut:#a3a8b2; --sub:#878c96; --acc:#ff7a1a;
+       background:var(--bg); color:var(--fg); font-family:"Geist", system-ui, sans-serif; }
+  .g .num { font-family:"Geist Mono", monospace; font-variant-numeric:tabular-nums; }
+  .g .side { border-right:1px solid var(--line); }
+  .g .logo i { width:20px; height:20px; background:var(--acc); clip-path:polygon(0 100%,0 40%,30% 40%,30% 0,60% 0,60% 60%,100% 60%,100% 100%); }
+  .g .grp { color:var(--sub); text-transform:uppercase; letter-spacing:.12em; font-size:10px; }
+  .g .nav { color:#c3c7cf; }
+  .g .nav.on { background:#202226; color:#fff; font-weight:600; box-shadow:none; }
+  .g .nav .cnt { color:var(--sub); }
+  .g .panel { background:var(--panel); border:1px solid var(--line); }
+  .g .ptitle b { font-size:12px; text-transform:uppercase; letter-spacing:.1em; color:var(--mut); font-weight:600; }
+  .g .ptitle span { color:var(--sub); font-size:12px; }
+  .g .kpi .k { color:var(--mut); font-size:12px; }
+  .g .up { color:#4ade80; } .g .down { color:#f87171; }
+  .g .hbar .track { background:#23252a; }
+  .g .seg { display:flex; border:1px solid var(--line); }
+  .g .seg span { padding:6px 12px; color:var(--mut); border-left:1px solid var(--line); }
+  .g .seg span:first-child { border-left:0; }
+  .g .seg .on { background:#eceef1; color:#111; font-weight:600; }
+  .g h1 { margin:0; font-size:22px; font-weight:700; letter-spacing:-.02em; }
+  .g .crumb { color:var(--sub); margin-top:3px; }
+  .g .insight .ic { background:#23252a; color:var(--acc); }
+  .g .insight b { color:#fff; font-weight:600; }
+  .g .insight span { color:var(--mut); }
+
+  /* ===== H: Night Glow, dense ===== */
+  .h { --bg:#100f18; --panel:#17151f; --line:#272435; --fg:#efedf7; --mut:#b2aec4; --sub:#8f8aa4; --acc:#ffc53d;
+       background:var(--bg); color:var(--fg); font-family:"Bricolage Grotesque", system-ui, sans-serif; }
+  .h .num { font-variant-numeric:tabular-nums; }
+  .h .side { border-right:1px solid var(--line); }
+  .h .logo i { display:inline-flex; gap:3px; align-items:flex-end; width:20px; height:20px; }
+  .h .logo i b { width:5px; background:var(--acc); border-radius:2px; }
+  .h .grp { color:var(--sub); }
+  .h .nav { color:#cfcbe0; border-radius:9px; }
+  .h .nav.on { background:#211e2e; color:#fff; font-weight:700; }
+  .h .nav.on .cnt { color:var(--acc); }
+  .h .nav .cnt { color:var(--sub); }
+  .h .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; }
+  .h .ptitle b { font-size:14px; font-weight:700; }
+  .h .ptitle span { color:var(--sub); font-size:12px; }
+  .h .kpi .k { color:var(--mut); }
+  .h .kpi .v { font-size:30px; font-weight:800; }
+  .h .up { color:#7ee2a8; } .h .down { color:#ff8f8f; }
+  .h .hbar .track { background:#242131; border-radius:4px; overflow:hidden; }
+  .h .hbar .fill { border-radius:4px; }
+  .h .seg { display:flex; gap:2px; background:#1d1b28; padding:3px; border-radius:11px; }
+  .h .seg span { padding:6px 12px; border-radius:8px; color:var(--mut); }
+  .h .seg .on { background:var(--bg); color:#fff; font-weight:700; }
+  .h h1 { margin:0; font-size:36px; font-weight:800; letter-spacing:-.04em; }
+  .h .crumb { color:var(--mut); margin-top:2px; }
+  .h .insight .ic { background:#262236; border-radius:8px; color:var(--acc); }
+  .h .insight b { color:#fff; }
+  .h .insight span { color:var(--mut); }
+  .h .glowcard { position:relative; overflow:hidden; }
+  .h .goal { background:linear-gradient(110deg,#2c1f52 0%,#1b1631 55%,#17151f 100%); border-color:#3a2f63; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Two information-dense directions, shown at full size</h1>
+  <p>Both show the same real data from your local DB (last 7 days, today's sessions, 12 months of activity, AI tokens). Goal and price are placeholders. The focus this time is: <b>what do I learn when I open the dashboard?</b> — so each one has deltas, a today timeline, project colours used the same way in every chart, and written insights. Click the letter to choose, or tell me in the terminal which parts you like.</p>
+</div>
+
+<div class="options">
+  <section class="opt option" data-choice="g" onclick="toggleSelect(this)">
+    <header><span class="letter">G</span><h2>Control Room</h2><p>Neutral graphite, Geist + Geist Mono, sharp panels, one orange accent. Like an ops dashboard: dense, precise, numbers first.</p></header>
+    <div class="frame"><div class="app g" id="appG"></div></div>
+  </section>
+
+  <section class="opt option" data-choice="h" onclick="toggleSelect(this)">
+    <header><span class="letter">H</span><h2>Night Glow, dense</h2><p>The music.niclas.xyz dark look (violet-black, Bricolage Grotesque, amber), but with the same amount of information as G.</p></header>
+    <div class="frame"><div class="app h" id="appH"></div></div>
+  </section>
+</div>
+
+<script>
+const DAYS = [["2025-12-01",0.05],["2025-12-02",1.15],["2025-12-03",0.53],["2025-12-04",0.58],["2025-12-19",16.50],["2025-12-20",0.51],["2025-12-21",5.29],["2025-12-23",0.23],["2025-12-24",0.26],["2026-01-08",0.44],["2026-01-09",0.13],["2026-01-10",0.13],["2026-01-11",0.24],["2026-01-12",6.09],["2026-01-13",0.09],["2026-01-16",0.22],["2026-01-17",0.03],["2026-01-19",0.82],["2026-01-22",0.06],["2026-01-23",0.07],["2026-01-27",0.91],["2026-01-28",3.72],["2026-02-01",0.00],["2026-02-02",5.38],["2026-02-03",3.95],["2026-02-04",3.48],["2026-02-06",2.44],["2026-02-09",2.87],["2026-02-10",0.00],["2026-02-11",0.59],["2026-02-12",0.18],["2026-02-22",0.00],["2026-02-23",0.11],["2026-02-26",0.37],["2026-03-11",4.31],["2026-03-13",1.05],["2026-03-16",3.23],["2026-03-17",0.84],["2026-03-18",3.03],["2026-03-19",4.60],["2026-03-25",0.50],["2026-04-11",0.04],["2026-04-13",0.65],["2026-04-14",2.37],["2026-04-16",2.26],["2026-04-17",5.32],["2026-04-23",1.40],["2026-04-29",1.22],["2026-04-30",5.87],["2026-05-01",0.72],["2026-05-03",0.00],["2026-05-04",1.33],["2026-05-05",3.49],["2026-05-06",0.90],["2026-05-07",0.90],["2026-05-08",3.60],["2026-05-09",0.00],["2026-05-13",2.93],["2026-05-15",0.53],["2026-05-16",5.06],["2026-05-17",2.81],["2026-05-18",10.42],["2026-05-19",0.02],["2026-05-20",5.48],["2026-05-21",0.00],["2026-05-22",0.02],["2026-05-28",0.47],["2026-05-29",1.91],["2026-06-02",0.24],["2026-06-04",6.28],["2026-06-05",0.42],["2026-06-07",1.45],["2026-06-08",0.00],["2026-06-10",4.96],["2026-06-12",0.00],["2026-06-13",2.48],["2026-06-14",0.62],["2026-06-17",4.26],["2026-06-19",0.00],["2026-06-20",0.04],["2026-06-21",6.88],["2026-06-22",2.27],["2026-06-23",1.15],["2026-06-24",5.09],["2026-06-25",7.57],["2026-06-26",8.76],["2026-06-29",5.51],["2026-06-30",3.52],["2026-07-01",4.63],["2026-07-02",0.00],["2026-07-03",0.57],["2026-07-04",7.13],["2026-07-05",2.30],["2026-07-06",0.18],["2026-07-07",3.25],["2026-07-08",0.08],["2026-07-09",0.69],["2026-07-10",4.50],["2026-07-11",0.08],["2026-07-13",1.40],["2026-07-14",0.17],["2026-07-15",0.12],["2026-07-17",0.00],["2026-07-19",3.38],["2026-07-20",10.77],["2026-07-22",8.23],["2026-07-24",0.00],["2026-07-25",7.56],["2026-07-26",1.00],["2026-07-27",0.64],["2026-07-28",7.55],["2026-07-29",2.70],["2026-07-30",3.69],["2026-07-31",10.28],["2026-08-01",4.01],["2026-08-02",2.70],["2026-08-03",7.74],["2026-08-04",3.39],["2026-08-05",0.31],["2026-08-06",1.08],["2026-08-07",0.79],["2026-08-08",1.63],["2026-08-09",8.84],["2026-08-10",0.28],["2026-08-11",9.14],["2026-08-12",4.54],["2026-08-13",1.46],["2026-08-14",0.00],["2026-08-15",1.75],["2026-08-16",0.00],["2026-08-17",1.91],["2026-08-18",1.17],["2026-08-19",8.55],["2026-08-21",0.00],["2026-08-26",0.06],["2026-08-27",0.75],["2026-08-29",0.00],["2026-09-01",0.00],["2026-09-07",0.12],["2026-09-09",0.00],["2026-09-11",0.03],["2026-09-14",0.85],["2026-09-16",0.25],["2026-09-18",1.46],["2026-09-19",0.73],["2026-09-21",0.71],["2026-09-22",0.22],["2026-09-23",0.01],["2026-09-24",0.69],["2026-09-26",0.18],["2026-09-27",0.00],["2026-09-28",0.00],["2026-09-29",1.15],["2026-09-30",0.39],["2026-10-07",0.09],["2026-10-09",0.00],["2026-10-11",0.00],["2026-10-14",0.00],["2026-10-21",0.23],["2026-10-23",0.57],["2026-10-24",0.00],["2026-10-25",1.62],["2026-10-27",0.23],["2026-10-28",0.09],["2026-10-29",11.74],["2026-10-30",7.36],["2026-10-31",7.14],["2026-11-01",0.31],["2026-11-02",0.74],["2026-11-03",9.67],["2026-11-04",3.19],["2026-11-05",5.44],["2026-11-06",4.33],["2026-11-07",4.51],["2026-11-08",5.43],["2026-11-09",3.86],["2026-11-10",2.81],["2026-11-11",5.72],["2026-11-12",7.03],["2026-11-13",0.19],["2026-11-14",8.27],["2026-11-15",2.42],["2026-11-16",5.04],["2026-11-17",12.12],["2026-11-18",1.78],["2026-11-19",0.58],["2026-11-20",0.44],["2026-11-21",0.01],["2026-11-23",0.43],["2026-11-24",1.53],["2026-11-25",1.44],["2026-11-26",2.61],["2026-11-30",5.03],["2026-12-01",1.45],["2026-12-02",3.96],["2026-12-03",4.05],["2026-12-04",3.48],["2026-12-05",1.71],["2026-12-06",1.29]];
+</script>
+<script>
+const PCOL = { 'BureaucracyEmpire':'#5b8cff', 'pww-bevy':'#ff8a3d', 'yourspotify-mcp':'#3ddc84', 'carDrive':'#c77dff', '.claude':'#e5c07b', 'chatgpt-dl':'#ff5c8a', 'other':'#6b7080' };
+const WEEK = [
+  ['Sun 30.11.', {'BureaucracyEmpire':4.96,'carDrive':1.19,'pww-bevy':0.26}],
+  ['Mon 01.12.', {}],
+  ['Tue 02.12.', {'pww-bevy':4.34,'.claude':1.05,'carDrive':0.38,'other':1.9}],
+  ['Wed 03.12.', {}],
+  ['Thu 04.12.', {'yourspotify-mcp':2.59,'.claude':0.22,'other':0.51}],
+  ['Fri 05.12.', {'yourspotify-mcp':1.11,'other':0.53}],
+  ['Sat 06.12.', {'yourspotify-mcp':1.20}],
+  ['Sun 07.12.', {'chatgpt-dl':0.62,'.claude':0.48,'yourspotify-mcp':0.13}],
+];
+const TODAY = [['05:13',2,'yourspotify-mcp'],['05:17',6,'yourspotify-mcp'],['06:24',6,'.claude'],['06:34',2,'chatgpt-dl'],['06:36',12,'.claude'],['07:00',11,'.claude'],['07:56',1,'chatgpt-dl'],['07:57',6,'chatgpt-dl'],['08:03',12,'chatgpt-dl'],['08:24',9,'chatgpt-dl'],['08:33',3,'chatgpt-dl'],['08:38',5,'chatgpt-dl']];
+const PROJ = [['BureaucracyEmpire',4.96],['pww-bevy',4.60],['yourspotify-mcp',5.03],['.claude',1.75],['carDrive',1.57],['chatgpt-dl',0.62]].sort((a,b)=>b[1]-a[1]);
+const LANG = [['Rust',4.5,'#dea584'],['GDScript',4.4,'#478cbf'],['Go',3.6,'#00add8'],['Markdown',3.5,'#9aa3b2'],['TSX',1.5,'#3178c6']];
+const EDIT = [['Claude Code',12.1],['Codex CLI',6.5],['Codex VS Code',2.3]];
+const MACH = [['MacBook-Pro',15.4],['192-168-178-217',5.6]];
+const fmt = h => { const m = Math.round(h*60); return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'; };
+const ICON = {
+  dash:'<path d="M3 11l9-8 9 8v10H3z"/>', proj:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+  ins:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', goal:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+  lead:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0z"/>', ai:'<path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/>',
+  wrap:'<path d="M20 12v9H4v-9M2 7h20v5H2zM12 22V7"/>', share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+  set:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>'
+};
+const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+
+function sidebar(logo){
+  return `<aside class="side">
+    <div class="logo">${logo}wakapi</div>
+    <div class="nav on">${ic('dash')}Dashboard</div>
+    <div class="nav">${ic('proj')}Projects<span class="cnt">42</span></div>
+    <div class="nav">${ic('ins')}Insights</div>
+    <div class="nav">${ic('goal')}Goals<span class="cnt">2</span></div>
+    <div class="nav">${ic('lead')}Leaderboard</div>
+    <div class="grp">AI</div>
+    <div class="nav">${ic('ai')}AI Overview</div>
+    <div class="nav">${ic('wrap')}Wrapped</div>
+    <div class="grp">Account</div>
+    <div class="nav">${ic('share')}Shareables</div>
+    <div class="nav">${ic('set')}Settings</div>
+  </aside>`;
+}
+
+function stackedWeek(w,h,grid,txt){
+  const max = 8, pad = 28, bw = (w-pad)/WEEK.length;
+  let s = `<svg width="100%" viewBox="0 -16 ${w} ${h+38}">`;
+  for (let v=0; v<=max; v+=2){ const y = h - v/max*h; s += `<line x1="${pad}" x2="${w}" y1="${y}" y2="${y}" stroke="${grid}"/><text x="0" y="${y+4}" font-size="10" fill="${txt}">${v}h</text>`; }
+  WEEK.forEach(([d,p],i) => {
+    let y = h; const x = pad + i*bw + bw*0.18, bwi = bw*0.64;
+    Object.entries(p).forEach(([k,v]) => { const hh = v/max*h; y -= hh; s += `<rect x="${x}" y="${y}" width="${bwi}" height="${hh}" fill="${PCOL[k]||PCOL.other}"><title>${k}: ${fmt(v)}</title></rect>`; });
+    const tot = Object.values(p).reduce((a,b)=>a+b,0);
+    if (tot>0) s += `<text x="${x+bwi/2}" y="${y-5}" font-size="10.5" text-anchor="middle" fill="${txt}">${fmt(tot)}</text>`;
+    s += `<text x="${x+bwi/2}" y="${h+16}" font-size="10.5" text-anchor="middle" fill="${txt}">${d.slice(0,3)} ${d.slice(4,6)}</text>`;
+  });
+  return s + `</svg>`;
+}
+
+function todayStrip(w,txt,bg){
+  const h = 34;
+  let s = `<svg width="100%" viewBox="0 0 ${w} ${h+18}"><rect width="${w}" height="${h}" fill="${bg}" rx="4"/>`;
+  for (let hr=0; hr<=24; hr+=3){ const x = hr/24*w; s += `<text x="${Math.min(Math.max(x,6),w-8)}" y="${h+14}" font-size="10" text-anchor="middle" fill="${txt}">${String(hr).padStart(2,'0')}</text>`; }
+  const nowX = (8*60+42)/1440*w; s += `<line x1="${nowX}" x2="${nowX}" y1="-2" y2="${h+2}" stroke="#fff" stroke-dasharray="2 2"/>`;
+  TODAY.forEach(([t,m,p]) => { const [H,M] = t.split(':').map(Number); const x = (H*60+M)/1440*w; s += `<rect x="${x}" y="4" width="${Math.max(m/1440*w,2)}" height="${h-8}" rx="2" fill="${PCOL[p]}"><title>${p} ${t} · ${m} min</title></rect>`; });
+  return s + `</svg>`;
+}
+
+function heatmap(ramp, cell, gap, txt){
+  const map = new Map(DAYS.map(([d,h]) => [d,h]));
+  const end = new Date('2026-12-07'), start = new Date(end); start.setDate(start.getDate()-364); while (start.getDay()!==1) start.setDate(start.getDate()-1);
+  const vals = [...map.values()].filter(v=>v>0).sort((a,b)=>a-b); const q = p => vals[Math.floor(p*(vals.length-1))]||0;
+  const cuts = [q(.25),q(.5),q(.75)];
+  const lvl = v => v<=0?0: 1 + cuts.filter(c=>v>c).length;
+  const weeks = Math.ceil(((end-start)/864e5+1)/7);
+  const W = 30 + weeks*(cell+gap), H = 16 + 7*(cell+gap);
+  let s = `<svg width="100%" viewBox="0 0 ${W} ${H+4}">`;
+  ['Mon','','Wed','','Fri','',''].forEach((l,i)=>{ if(l) s += `<text x="0" y="${16+i*(cell+gap)+cell-1}" font-size="9" fill="${txt}">${l}</text>`; });
+  let lastM = -1;
+  for (let d = new Date(start), i=0; d<=end; d.setDate(d.getDate()+1), i++){
+    const wk = Math.floor(i/7), row = (d.getDay()+6)%7; const key = d.toISOString().slice(0,10); const v = map.get(key)||0;
+    if (row===0 && d.getMonth()!==lastM){ lastM = d.getMonth(); s += `<text x="${30+wk*(cell+gap)}" y="10" font-size="9" fill="${txt}">${d.toLocaleString('en',{month:'short'})}</text>`; }
+    s += `<rect x="${30+wk*(cell+gap)}" y="${16+row*(cell+gap)}" width="${cell}" height="${cell}" rx="2" fill="${ramp[lvl(v)]}"><title>${key}: ${fmt(v)}</title></rect>`;
+  }
+  return s + `</svg>`;
+}
+
+function hbars(list, colorOf, max){
+  return list.map(([n,v,c]) => `<div class="hbar"><span class="n">${n}</span><span class="track"><span class="fill" style="display:block;width:${v/max*100}%;background:${c||colorOf(n)}"></span></span><span class="h num">${fmt(v)}</span></div>`).join('');
+}
+
+function ring(p, col, bg, size){
+  const r = size/2-5, c = 2*Math.PI*r;
+  return `<svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${bg}" stroke-width="7"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 ${size/2} ${size/2})" stroke-linecap="round"/></svg>`;
+}
+
+const INSIGHTS = (ics) => [
+  [ics[0], '<b>Tuesday</b> was your busiest day', '7h 40m — mostly pww-bevy (4h 20m)'],
+  [ics[1], '<b>yourspotify-mcp</b> is your project of the week', '5h 02m across 4 days, up from 0h'],
+  [ics[2], 'You coded on <b>6 of 7 days</b>', 'Mon 01.12. is the only gap — current streak: 4 days'],
+  [ics[3], '<b>All</b> changed lines came through an AI agent', '96,367 lines via Claude Code + Codex, 86 sessions'],
+];
+
+function build(id, theme){
+  const T = theme;
+  const el = document.getElementById(id);
+  const kpis = [
+    ['Coded · 7 days','21h 02m','up','↗ 18% vs. 23.–29.11.', [3,0,7.7,0,3.3,1.6,1.2,1.2]],
+    ['Daily average','3h 00m','up','↗ 18% · best Tue 7h 40m', [2.1,2.4,2.2,2.6,2.8,3.0,3.0]],
+    ['Today','1h 15m','', 'goal 3h · 42% done', null],
+    ['Streak','4 days','', 'longest: 31 days (Mar 2026)', null],
+    ['AI cost · 7 days','≈ $465','down','↘ 9% · 165M tokens', [80,40,95,10,70,60,55,55]],
+  ];
+  const spark = (arr,col) => { if(!arr) return ''; const m = Math.max(...arr); const pts = arr.map((v,i)=>`${i/(arr.length-1)*100},${28-v/m*24}`).join(' '); return `<svg width="100%" height="30" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`; };
+  el.innerHTML = sidebar(T.logo) + `
+  <main class="main">
+    <div class="top">
+      <div><h1>${T.title}</h1><div class="crumb">Last 7 days · Sun 30.11. – Sun 07.12.2026 · compared with 23.11. – 29.11.</div></div>
+      <div class="seg"><span>Today</span><span class="on">7 days</span><span>30 days</span><span>This year</span><span>All time</span><span>Custom…</span></div>
+    </div>
+
+    <div class="grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:12px">
+      ${kpis.map(([k,v,dir,dl,sp],i)=>`<div class="panel kpi ${i===2&&T.goalClass?T.goalClass:''}" style="display:flex;flex-direction:column;justify-content:space-between">
+        <div><div class="k">${k}</div><div class="v num">${v}</div><div class="dl ${dir}">${dl}</div></div>
+        ${i===2 ? `<div style="height:6px;background:${T.track};margin-top:10px;${T.round?'border-radius:3px':''}"><div style="width:42%;height:100%;background:${T.acc};${T.round?'border-radius:3px':''}"></div></div>` : `<div style="margin-top:6px">${spark(sp,T.spark)}</div>`}
+      </div>`).join('')}
+    </div>
+
+    <div class="grid" style="grid-template-columns:2fr 1fr;margin-bottom:12px">
+      <div class="panel"><div class="ptitle"><b>Time per day, by project</b><span>hover a bar for details</span></div>
+        ${stackedWeek(760,190,T.grid,T.txt)}
+        <div class="legend">${Object.keys(PCOL).map(k=>`<span><i style="background:${PCOL[k]};${T.round?'border-radius:3px':''}"></i>${k}</span>`).join('')}</div>
+      </div>
+      <div class="panel"><div class="ptitle"><b>What stood out</b><span>auto-generated</span></div>
+        ${INSIGHTS(T.ics).map(([i,a,b])=>`<div class="insight"><span class="ic">${i}</span><div><b style="font-weight:500">${a}</b><br><span>${b}</span></div></div>`).join('')}
+      </div>
+    </div>
+
+    <div class="panel" style="margin-bottom:12px"><div class="ptitle"><b>Today · Sun 07.12.</b><span>1h 15m in 12 sessions · first 05:13 · last 08:43 · now 08:42</span></div>
+      ${todayStrip(1150,T.txt,T.track)}
+    </div>
+
+    <div class="grid" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:12px">
+      <div class="panel"><div class="ptitle"><b>Projects</b><span>6 active</span></div>${hbars(PROJ,n=>PCOL[n]||PCOL.other,5.03)}</div>
+      <div class="panel"><div class="ptitle"><b>Languages</b><span>12 used</span></div>${hbars(LANG,null,4.5)}</div>
+      <div class="panel"><div class="ptitle"><b>Editors & machines</b><span></span></div>${hbars(EDIT,()=>T.acc,12.1)}<div style="height:8px"></div>${hbars(MACH,()=>T.mutbar,15.4)}</div>
+    </div>
+
+    <div class="grid" style="grid-template-columns:2fr 1fr">
+      <div class="panel"><div class="ptitle"><b>Activity · past 12 months</b><span>shading = rank among your own active days · 199 active days</span></div>
+        ${heatmap(T.ramp, 13, 3, T.txt)}
+        <div style="display:flex;gap:4px;align-items:center;justify-content:flex-end;margin-top:6px;color:${T.txt};font-size:11px">less ${T.ramp.map(c=>`<i style="display:inline-block;width:11px;height:11px;background:${c};border-radius:2px"></i>`).join('')} more</div>
+      </div>
+      <div class="panel"><div class="ptitle"><b>AI this week</b><span>Claude Code · Codex</span></div>
+        <div style="display:flex;gap:16px;align-items:center">
+          <div style="position:relative">${ring(1, T.acc, T.track, 92)}<div style="position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:18px" class="num">100%</div></div>
+          <div style="flex:1">
+            <div class="hbar" style="grid-template-columns:90px 1fr"><span style="color:${T.txt}">AI lines</span><b class="num">96,367</b></div>
+            <div class="hbar" style="grid-template-columns:90px 1fr"><span style="color:${T.txt}">Human lines</span><b class="num">0</b></div>
+            <div class="hbar" style="grid-template-columns:90px 1fr"><span style="color:${T.txt}">Sessions</span><b class="num">86</b></div>
+          </div>
+        </div>
+        <div style="margin-top:12px;color:${T.txt};font-size:12px">Tokens</div>
+        <div style="display:flex;height:12px;margin:6px 0;${T.round?'border-radius:6px;overflow:hidden':''}">
+          <div style="width:27%;background:#5b8cff" title="input"></div><div style="width:68.5%;background:#8fb0ff" title="cache read"></div><div style="width:4.5%;background:${T.acc}" title="output"></div>
+        </div>
+        <div class="legend" style="margin-top:4px"><span><i style="background:#5b8cff"></i>Input 44.7M</span><span><i style="background:#8fb0ff"></i>Cache 112.9M</span><span><i style="background:${T.acc}"></i>Output 7.4M</span></div>
+      </div>
+    </div>
+  </main>`;
+}
+
+build('appG', {
+  title:'Dashboard', logo:'<i></i>', acc:'#ff7a1a', spark:'#ff7a1a', grid:'#26282d', txt:'#8c919b', track:'#23252a', mutbar:'#8c919b', round:false,
+  ramp:['#1f2125','#4a2a14','#8a4512','#d4650f','#ff9a4a'], ics:['▲','◆','■','✦'],
+});
+build('appH', {
+  title:'Hi, Niclas', logo:'<i><b style="height:9px"></b><b style="height:18px"></b><b style="height:13px"></b></i>', acc:'#ffc53d', spark:'#ffc53d', grid:'#262335', txt:'#9d98b3', track:'#242131', mutbar:'#a98bff', round:true, goalClass:'goal',
+  ramp:['#211e2d','#3d3160','#6a4fb0','#a98bff','#ffc53d'], ics:['📈','🎯','🔥','🤖'],
+});
+</script>
+</body>
+</html>

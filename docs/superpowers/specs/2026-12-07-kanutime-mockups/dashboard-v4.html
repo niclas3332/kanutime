@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CanoeTime – dashboard v4</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#100f18; --panel:#17151f; --panel2:#1c1a26; --line:#272435; --fg:#efedf7; --mut:#b2aec4; --sub:#8f8aa4; --acc:#ffc53d; --vio:#a98bff; --up:#7ee2a8; --down:#ff8f8f; --ai:#8fb0ff; --human:#7ee2a8; }
+  html,body { margin:0; background:#0b0a10; color:var(--fg); font-family:"Bricolage Grotesque", system-ui, sans-serif; }
+  * { box-sizing:border-box; }
+  .note { max-width:1440px; margin:0 auto; padding:22px 24px 14px; color:var(--mut); line-height:1.5; }
+  .note b { color:#fff; }
+  .app { max-width:1440px; margin:0 auto 60px; display:flex; background:var(--bg); border:1px solid var(--line); font-size:13px; }
+  .side { width:208px; flex:none; padding:20px 12px; border-right:1px solid var(--line); display:flex; flex-direction:column; gap:1px; }
+  .logo { font-weight:800; font-size:18px; letter-spacing:-.03em; padding:0 8px 20px; display:flex; align-items:center; gap:9px; }
+  .grp { font-size:11px; color:var(--sub); padding:16px 8px 6px; }
+  .nav { display:flex; align-items:center; gap:10px; padding:7px 8px; color:#cfcbe0; border-radius:9px; }
+  .nav svg { width:16px; height:16px; flex:none; }
+  .nav.on { background:#211e2e; color:#fff; font-weight:700; }
+  .nav .new { margin-left:auto; font-size:10px; color:var(--bg); background:var(--acc); border-radius:5px; padding:1px 5px; font-weight:700; }
+  .main { flex:1; min-width:0; padding:22px 28px 30px; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; }
+  h1 { margin:0; font-size:36px; font-weight:800; letter-spacing:-.04em; }
+  .crumb { color:var(--mut); margin-top:2px; }
+  .seg { display:flex; gap:2px; background:#1d1b28; padding:3px; border-radius:11px; }
+  .seg span { padding:6px 12px; border-radius:8px; color:var(--mut); }
+  .seg .on { background:var(--bg); color:#fff; font-weight:700; }
+  .grid { display:grid; gap:12px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px 18px; min-width:0; }
+  .h2 { display:flex; justify-content:space-between; align-items:center; margin:26px 0 12px; }
+  .h2 b { font-size:22px; font-weight:800; letter-spacing:-.03em; }
+  .h2 span { color:var(--sub); }
+  .btn { border:1px solid var(--line); border-radius:10px; padding:7px 12px; color:#fff; font-weight:600; }
+  .k { color:var(--mut); font-size:12px; }
+  .v { font-size:30px; font-weight:800; letter-spacing:-.04em; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .sv { font-size:22px; font-weight:800; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+  .d { font-size:12px; margin-top:2px; color:var(--sub); }
+  .up { color:var(--up); font-weight:600; } .down { color:var(--down); font-weight:600; }
+  .bar { height:6px; background:#242131; border-radius:3px; overflow:hidden; margin-top:10px; }
+  .bar i { display:block; height:100%; border-radius:3px; }
+  .ph { display:inline-block; font-size:10px; color:var(--bg); background:var(--vio); border-radius:5px; padding:1px 6px; font-weight:700; vertical-align:middle; margin-left:6px; }
+  .proj { display:flex; flex-direction:column; gap:12px; position:relative; overflow:hidden; }
+  .proj .glow { position:absolute; inset:0; pointer-events:none; }
+  .proj > * { position:relative; }
+  .proj .name { font-size:19px; font-weight:800; letter-spacing:-.03em; }
+  .proj .mini { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px 14px; border-top:1px solid var(--line); padding-top:12px; }
+  .proj .mini .k { font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+  .proj .mini b { font-size:16px; font-variant-numeric:tabular-nums; }
+  .ai-split { display:flex; height:10px; border-radius:5px; overflow:hidden; }
+  .tbl { width:100%; border-collapse:collapse; }
+  .tbl td, .tbl th { padding:8px 6px; border-bottom:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums; }
+  .tbl th { color:var(--sub); font-weight:500; font-size:12px; }
+  .tbl td:first-child, .tbl th:first-child { text-align:left; }
+  .chip { display:inline-block; padding:2px 7px; border-radius:6px; font-size:11px; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="note">
+  <b>CanoeTime</b> dashboard, extended. Everything below the first row is new: an <b>AI Coding</b> block like WakaTime's (with change vs. the 7 days before on every number), <b>project cards</b> with time, change, AI share, prompts, sessions, tokens and spend, and a <b>GitHub</b> block. Real data: times, AI lines, prompts, sessions, tokens per project. <span class="ph">sample</span> marks placeholder values (prices, deltas for AI, all GitHub numbers).
+</div>
+
+<div class="app">
+  <aside class="side">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 56 56"><path d="M5 24h46l-8 12H13z" fill="#ffc53d"/><path d="M34 6l-9 28" stroke="#a98bff" stroke-width="5" stroke-linecap="round"/><path d="M6 46q6-5 11 0t11 0 11 0 11 0" fill="none" stroke="#4fc3ff" stroke-width="4" stroke-linecap="round"/></svg>
+      CanoeTime
+    </div>
+    <div class="nav on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 11l9-8 9 8v10H3z"/></svg>Dashboard</div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Projects</div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h10M4 18h13"/></svg>Sessions<span class="new">new</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar<span class="new">new</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>Goals<span class="new">new</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Insights</div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 3-4 3-9.5 5"/></svg>GitHub<span class="new">new</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0z"/></svg>Leaderboard</div>
+    <div class="grp">AI</div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg>AI Overview</div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 22V7"/></svg>Wrapped</div>
+    <div class="grp">Account</div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Shareables<span class="new">new</span></div>
+    <div class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</div>
+  </aside>
+
+  <main class="main">
+    <div class="top">
+      <div><h1>Hi, Niclas</h1><div class="crumb">Last 7 days · Sun 30.11. – Sun 07.12.2026 · compared with 23.11. – 29.11.</div></div>
+      <div class="seg"><span>Today</span><span class="on">7 days</span><span>30 days</span><span>This year</span><span>All time</span><span>Custom…</span></div>
+    </div>
+
+    <!-- row 1: activity overview -->
+    <div class="grid" style="grid-template-columns:1.6fr 1fr 1fr 1fr 1fr">
+      <div class="panel"><div class="k">Coded in the last 7 days</div><div class="v" style="font-size:44px">21h 28m</div><div class="d"><span class="up">↗ +15h 27m (×3.6)</span> vs. 6h 01m the week before</div></div>
+      <div class="panel"><div class="k">Today</div><div class="sv">1h 15m</div><div class="d">goal 3h · 42%</div><div class="bar"><i style="width:42%;background:var(--acc)"></i></div></div>
+      <div class="panel"><div class="k">Daily average</div><div class="sv">3h 04m</div><div class="d"><span class="up">↗ +2h 12m</span></div></div>
+      <div class="panel"><div class="k">Most active day</div><div class="sv">Tue 02.12.</div><div class="d">7h 40m · pww-bevy</div></div>
+      <div class="panel"><div class="k">Active days</div><div class="sv">5 of 7</div><div class="d"><span class="up">↗ +2 days</span> · streak 4</div></div>
+    </div>
+
+    <!-- AI coding -->
+    <div class="h2"><b>AI Coding</b><span class="btn">Open AI overview →</span></div>
+    <div class="grid" style="grid-template-columns:240px 1fr">
+      <div class="panel" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+        <svg width="150" height="150"><circle cx="75" cy="75" r="62" fill="none" stroke="#242131" stroke-width="14"/><circle cx="75" cy="75" r="62" fill="none" stroke="var(--ai)" stroke-width="14" stroke-dasharray="389.6 389.6" transform="rotate(-90 75 75)" stroke-linecap="round"/><text x="75" y="80" text-anchor="middle" font-size="34" font-weight="800" fill="#fff">100%</text><text x="75" y="102" text-anchor="middle" font-size="12" fill="#b2aec4">of changed lines</text></svg>
+        <div class="d">AI-driven</div>
+      </div>
+      <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+        <div class="panel"><div class="k">AI lines</div><div class="sv">96.4K</div><div class="d"><span class="up">↗ 3.1×</span><span class="ph">sample</span></div><div class="bar"><i style="width:100%;background:var(--ai)"></i></div></div>
+        <div class="panel"><div class="k">Human lines</div><div class="sv">0</div><div class="d">no hand-written changes tracked</div><div class="bar"><i style="width:1%;background:var(--human)"></i></div></div>
+        <div class="panel"><div class="k">Tokens</div><div class="sv">165M</div><div class="d">44.7M in · 112.9M cache · 7.4M out</div>
+          <div class="ai-split" style="margin-top:10px"><i style="width:27%;background:#5b8cff"></i><i style="width:68.5%;background:#8fb0ff"></i><i style="width:4.5%;background:var(--acc)"></i></div></div>
+        <div class="panel"><div class="k">Cost</div><div class="sv">≈ $465<span class="ph">sample</span></div><div class="d"><span class="down">↗ +$310</span> · $66 per day</div></div>
+        <div class="panel"><div class="k">Prompts</div><div class="sv">297</div><div class="d">Ø 42 per active day</div></div>
+        <div class="panel"><div class="k">Sessions</div><div class="sv">86</div><div class="d">Ø 3.5 prompts per session</div></div>
+        <div class="panel"><div class="k">Cost per hour coded</div><div class="sv">≈ $21.70<span class="ph">sample</span></div><div class="d">what an hour of agent work costs you</div></div>
+        <div class="panel"><div class="k">Agents</div><div class="sv" style="font-size:16px;line-height:1.5">Claude Code 57%<br>Codex CLI 30% · VS Code 11%</div></div>
+      </div>
+    </div>
+
+    <!-- Projects -->
+    <div class="h2"><b>Projects</b><span>last 7 days · change vs. the 7 days before · sorted by time</span></div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr)" id="projects"></div>
+
+    <!-- GitHub -->
+    <div class="h2"><b>GitHub</b><span class="btn">Open GitHub page →</span></div>
+    <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:12px">
+      <div class="panel"><div class="k">Commits</div><div class="sv">38<span class="ph">sample</span></div><div class="d"><span class="up">↗ +21</span> · in 6 repos</div></div>
+      <div class="panel"><div class="k">Pull requests</div><div class="sv">5 opened · 4 merged</div><div class="d">Ø 6h 20m from open to merge</div></div>
+      <div class="panel"><div class="k">Lines committed</div><div class="sv"><span class="up">+12,4K</span> <span class="down">−3,1K</span></div><div class="d">vs. 96.4K AI line changes in the editor</div></div>
+      <div class="panel"><div class="k">Coding time per commit</div><div class="sv">34m</div><div class="d">time in the editor between two commits</div></div>
+    </div>
+    <div class="grid" style="grid-template-columns:1.4fr 1fr">
+      <div class="panel"><div class="ptitle" style="margin-bottom:8px"><b>Recent commits, with the time it took</b><span class="ph">sample</span></div>
+        <table class="tbl">
+          <tr><th>Commit</th><th>Repo</th><th>Coded</th><th>Lines</th></tr>
+          <tr><td>feat: add playlist tools</td><td>yourspotify-mcp</td><td>1h 12m</td><td><span class="up">+840</span> <span class="down">−95</span></td></tr>
+          <tr><td>fix: vehicle suspension jitter</td><td>pww-bevy</td><td>2h 05m</td><td><span class="up">+212</span> <span class="down">−180</span></td></tr>
+          <tr><td>feat: tax office building</td><td>BureaucracyEmpire</td><td>48m</td><td><span class="up">+390</span> <span class="down">−12</span></td></tr>
+          <tr><td>chore: bump deps</td><td>gallery-dl-go</td><td>4m</td><td><span class="up">+31</span> <span class="down">−31</span></td></tr>
+        </table>
+      </div>
+      <div class="panel"><div class="ptitle" style="margin-bottom:8px"><b>Coded but not committed</b><span class="ph">sample</span></div>
+        <div class="d" style="margin-bottom:10px">Projects with editor time since their last push</div>
+        <table class="tbl">
+          <tr><td>chatgpt-dl-plugin-v2</td><td>37m</td><td><span class="chip" style="background:#3a2430;color:#ff8f8f">not pushed</span></td></tr>
+          <tr><td>.claude</td><td>29m</td><td><span class="chip" style="background:#242131;color:#b2aec4">no repo</span></td></tr>
+          <tr><td>wakapi</td><td>12m</td><td><span class="chip" style="background:#3a2430;color:#ff8f8f">1 commit ahead</span></td></tr>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const P = [
+  // name, hours, prevHours, colour, ai lines, human, prompts, sessions, tokens M, lang
+  ['yourspotify-mcp', 5.03, 0, '#3ddc84', 42000, 0, 76, 5, 30.5, 'Go'],
+  ['BureaucracyEmpire', 4.96, 0, '#5b8cff', 1202, 0, 28, 20, 4.8, 'GDScript'],
+  ['pww-bevy', 4.60, 0, '#ff8a3d', 36532, 0, 79, 19, 17.1, 'Rust'],
+  ['.claude', 1.75, 0.60, '#e5c07b', 0, 0, 0, 0, 0, 'Markdown'],
+  ['carDrive', 1.57, 0, '#c77dff', 0, 0, 0, 0, 0, 'Rust'],
+  ['chatgpt-dl-plugin-v2', 0.62, 0, '#ff5c8a', 4928, 0, 29, 1, 41.0, 'TypeScript'],
+];
+const fmt = h => { const m = Math.round(h*60); return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'; };
+const k = n => n >= 1000 ? (n/1000).toFixed(1)+'K' : String(n);
+const max = Math.max(...P.map(p=>p[1]));
+document.getElementById('projects').innerHTML = P.map(([n,h,prev,c,ai,hu,pr,se,tok,lang]) => {
+  const pct = ai+hu > 0 ? Math.round(ai/(ai+hu)*100) : null;
+  const delta = prev === 0 ? '<span class="up">new this week</span>' : `<span class="${h>=prev?'up':'down'}">${h>=prev?'↗ +':'↘ −'}${fmt(Math.abs(h-prev))}</span> vs. ${fmt(prev)}`;
+  const r = 26, C = 2*Math.PI*r;
+  return `<div class="panel proj">
+    <div class="glow" style="background:radial-gradient(90% 70% at 0% 0%, ${c}33, transparent 70%)"></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div><div class="name">${n}</div><div class="d">${lang}</div></div>
+      <div style="text-align:right"><div class="sv">${fmt(h)}</div><div class="d">${delta}</div></div>
+    </div>
+    <div class="bar" style="margin-top:0"><i style="width:${h/max*100}%;background:${c}"></i></div>
+    <div style="display:flex;align-items:center;gap:12px">
+      <svg width="64" height="64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="#242131" stroke-width="7"/>${pct!==null?`<circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--ai)" stroke-width="7" stroke-dasharray="${C*pct/100} ${C}" transform="rotate(-90 32 32)" stroke-linecap="round"/>`:''}<text x="32" y="37" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${pct===null?'–':pct+'%'}</text></svg>
+      <div><b>AI share</b><div class="d">${pct===null?'no AI activity':k(ai)+' of '+k(ai+hu)+' line changes'}</div></div>
+    </div>
+    <div class="mini">
+      <div><div class="k">AI changes</div><b>${k(ai)}</b></div>
+      <div><div class="k">Human</div><b>${k(hu)}</b></div>
+      <div><div class="k">Prompts</div><b>${pr}</b></div>
+      <div><div class="k">Sessions</div><b>${se}</b></div>
+      <div><div class="k">Tokens</div><b>${tok}M</b></div>
+      <div><div class="k">AI spend</div><b>${tok?'≈ $'+Math.round(tok*2.8):'–'}</b></div>
+    </div>
+  </div>`;
+}).join('');
+</script>
+</body>
+</html>

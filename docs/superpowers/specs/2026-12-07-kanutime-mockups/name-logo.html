@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Name & logo ideas</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; background:#100f18; color:#efedf7; font-family:"Bricolage Grotesque", system-ui, sans-serif; }
+  .wrap { max-width:1300px; margin:0 auto; padding:30px 24px 60px; }
+  h1 { margin:0 0 6px; font-size:28px; letter-spacing:-.03em; }
+  .lead { color:#b2aec4; margin:0 0 26px; max-width:900px; line-height:1.5; }
+  .options { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; }
+  .option { background:#17151f; border:1px solid #272435; border-radius:18px; padding:22px; cursor:pointer; }
+  .option.selected { border-color:#ffc53d; }
+  .row { display:flex; align-items:center; gap:14px; }
+  .name { font-size:40px; font-weight:800; letter-spacing:-.04em; }
+  .why { color:#b2aec4; line-height:1.5; margin:12px 0 16px; }
+  .why b { color:#fff; }
+  .preview { display:flex; gap:12px; align-items:stretch; }
+  .side { width:190px; background:#100f18; border:1px solid #272435; border-radius:12px; padding:14px 10px; font-size:13px; }
+  .side .lg { display:flex; align-items:center; gap:8px; font-weight:800; font-size:16px; padding:0 6px 12px; }
+  .side .nv { padding:6px; color:#cfcbe0; } .side .nv.on { background:#211e2e; border-radius:8px; color:#fff; font-weight:700; }
+  .fav { display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; background:#100f18; border:1px solid #272435; border-radius:12px; padding:12px 18px; color:#8f8aa4; font-size:11px; }
+  .tab { display:flex; align-items:center; gap:7px; background:#211e2e; border-radius:8px 8px 0 0; padding:6px 10px; color:#efedf7; font-size:12px; }
+  .note { color:#8f8aa4; font-size:12px; margin-top:10px; }
+  .letter { background:#efedf7; color:#100f18; font-weight:800; border-radius:6px; padding:2px 8px; font-size:13px; margin-left:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>A new name and logo</h1>
+  <p class="lead">Four ideas, each with its logo in the sidebar, as a browser-tab icon and as a big mark. All in the chosen "Night Glow" style. Click one, or tell me in the terminal which you like or what direction to explore further.</p>
+
+  <div class="options">
+
+    <div class="option" data-choice="pulse" onclick="toggleSelect(this)">
+      <div class="row">
+        <svg width="56" height="56" viewBox="0 0 56 56"><rect width="56" height="56" rx="14" fill="#211e2e"/><path d="M8 30h9l4-10 6 20 5-14 3 4h13" fill="none" stroke="#ffc53d" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="name">Pulse</span><span class="letter">A</span>
+      </div>
+      <p class="why">Everything your editor sends is called a <b>heartbeat</b>. Pulse is what you get when you count heartbeats. The logo is a heartbeat line. Short, English, easy to say. Tagline: <i>“The pulse of your code.”</i></p>
+      <div class="preview">
+        <div class="side"><div class="lg"><svg width="22" height="22" viewBox="0 0 56 56"><path d="M4 30h12l5-12 7 24 5-16 4 4h15" fill="none" stroke="#ffc53d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>pulse</div><div class="nv on">Dashboard</div><div class="nv">Projects</div><div class="nv">Goals</div></div>
+        <div class="fav"><div class="tab"><svg width="14" height="14" viewBox="0 0 56 56"><path d="M4 30h12l5-12 7 24 5-16 4 4h15" fill="none" stroke="#ffc53d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pulse · Dashboard</div>browser tab</div>
+      </div>
+      <p class="note">There are other products called “Pulse”, so a public release might need “Codepulse”. For self-hosted use it is fine.</p>
+    </div>
+
+    <div class="option" data-choice="tally" onclick="toggleSelect(this)">
+      <div class="row">
+        <svg width="56" height="56" viewBox="0 0 56 56"><rect width="56" height="56" rx="14" fill="#211e2e"/><g stroke="#ffc53d" stroke-width="3.6" stroke-linecap="round"><path d="M15 14v28M22 14v28M29 14v28M36 14v28"/><path d="M10 36l33-16" stroke="#a98bff"/></g></svg>
+        <span class="name">Tally</span><span class="letter">B</span>
+      </div>
+      <p class="why">A <b>tally</b> is how you count by hand: four lines and one across. The app counts your coding hours. The mark is simple enough to work at 16px. Tagline: <i>“Keep tally of your code.”</i></p>
+      <div class="preview">
+        <div class="side"><div class="lg"><svg width="22" height="22" viewBox="0 0 56 56"><g stroke="#ffc53d" stroke-width="5" stroke-linecap="round"><path d="M14 10v36M23 10v36M32 10v36M41 10v36"/><path d="M6 38l44-20" stroke="#a98bff"/></g></svg>tally</div><div class="nv on">Dashboard</div><div class="nv">Projects</div><div class="nv">Goals</div></div>
+        <div class="fav"><div class="tab"><svg width="14" height="14" viewBox="0 0 56 56"><g stroke="#ffc53d" stroke-width="6" stroke-linecap="round"><path d="M14 10v36M23 10v36M32 10v36M41 10v36"/><path d="M6 38l44-20" stroke="#a98bff"/></g></svg>Tally · Dashboard</div>browser tab</div>
+      </div>
+      <p class="note">“Tally” is also a known form builder (tally.so). Same note as Pulse.</p>
+    </div>
+
+    <div class="option" data-choice="stint" onclick="toggleSelect(this)">
+      <div class="row">
+        <svg width="56" height="56" viewBox="0 0 56 56"><rect width="56" height="56" rx="14" fill="#211e2e"/><rect x="10" y="24" width="10" height="8" rx="3" fill="#a98bff"/><rect x="23" y="24" width="18" height="8" rx="3" fill="#ffc53d"/><rect x="44" y="24" width="4" height="8" rx="2" fill="#7ee2a8"/><path d="M10 38h38" stroke="#4a4560" stroke-width="2"/></svg>
+        <span class="name">Stint</span><span class="letter">C</span>
+      </div>
+      <p class="why">A <b>stint</b> is a stretch of focused work. That is exactly what the app shows: when you worked, how long, and on what. The logo is the today-timeline from the dashboard: three sessions in a row. Tagline: <i>“Every stint counts.”</i></p>
+      <div class="preview">
+        <div class="side"><div class="lg"><svg width="22" height="22" viewBox="0 0 56 56"><rect x="4" y="20" width="12" height="16" rx="4" fill="#a98bff"/><rect x="19" y="20" width="22" height="16" rx="4" fill="#ffc53d"/><rect x="44" y="20" width="8" height="16" rx="3" fill="#7ee2a8"/></svg>stint</div><div class="nv on">Dashboard</div><div class="nv">Projects</div><div class="nv">Goals</div></div>
+        <div class="fav"><div class="tab"><svg width="14" height="14" viewBox="0 0 56 56"><rect x="4" y="18" width="12" height="20" rx="4" fill="#a98bff"/><rect x="19" y="18" width="22" height="20" rx="4" fill="#ffc53d"/><rect x="44" y="18" width="8" height="20" rx="3" fill="#7ee2a8"/></svg>Stint · Dashboard</div>browser tab</div>
+      </div>
+      <p class="note">Least taken of the four. Works well as a word in the UI: “longest stint”, “3 stints today”.</p>
+    </div>
+
+    <div class="option" data-choice="wakawaka" onclick="toggleSelect(this)">
+      <div class="row">
+        <svg width="56" height="56" viewBox="0 0 56 56"><rect width="56" height="56" rx="14" fill="#211e2e"/><path d="M9 26h38l-6 9H15z" fill="#ffc53d"/><path d="M33 12l-7 22" stroke="#a98bff" stroke-width="3.2" stroke-linecap="round"/><path d="M8 42q5-4 10 0t10 0 10 0 10 0" fill="none" stroke="#4fc3ff" stroke-width="2.6" stroke-linecap="round"/></svg>
+        <span class="name">WakaWaka</span><span class="letter">D</span>
+      </div>
+      <p class="why">Your idea, kept playful. <b>Waka</b> is the Māori word for canoe, which is where “WakaTime” and “wakapi” come from. So the logo is a canoe with a paddle on a wave: you paddle, it counts the strokes. Fun to say and keeps the link to wakapi.</p>
+      <div class="preview">
+        <div class="side"><div class="lg"><svg width="22" height="22" viewBox="0 0 56 56"><path d="M5 24h46l-8 12H13z" fill="#ffc53d"/><path d="M34 6l-9 28" stroke="#a98bff" stroke-width="5" stroke-linecap="round"/><path d="M6 46q6-5 11 0t11 0 11 0 11 0" fill="none" stroke="#4fc3ff" stroke-width="4" stroke-linecap="round"/></svg>wakawaka</div><div class="nv on">Dashboard</div><div class="nv">Projects</div><div class="nv">Goals</div></div>
+        <div class="fav"><div class="tab"><svg width="14" height="14" viewBox="0 0 56 56"><path d="M5 22h46l-8 14H13z" fill="#ffc53d"/><path d="M34 4l-9 30" stroke="#a98bff" stroke-width="6" stroke-linecap="round"/></svg>WakaWaka · Dashboard</div>browser tab</div>
+      </div>
+      <p class="note">Closest to “WakaTime”, which is a registered brand. Fine for your own server; for a public release I would pick one of the others.</p>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>
