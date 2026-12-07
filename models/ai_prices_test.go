@@ -80,6 +80,68 @@ func TestAIPrices_IgnoringCachedTokensUnderstatesCost(t *testing.T) {
 	assert.Greater(t, withCache.Total, withoutCache.Total*3)
 }
 
+// The versions the plugins report in the owner's data, priced with the values of
+// https://wakatime.com/faq#ai-model-cost read on 2026-12-07.
+func TestDefaultAIPrices_CoverModelsInUse(t *testing.T) {
+	cases := []struct {
+		model, version        string
+		input, cached, output float64
+	}{
+		{"opus", "5.5", 4.00, 0.20, 20.00},
+		{"opus", "5", 5.00, 0.50, 25.00},
+		{"opus", "4.8", 5.00, 0.50, 25.00},
+		{"sonnet", "5.5", 2.00, 0.10, 10.00},
+		{"sonnet", "4.6", 3.00, 0.30, 15.00},
+		{"haiku", "5.5", 0.10, 0.01, 0.50},
+		{"haiku", "4.5", 1.00, 0.10, 5.00},
+		{"fable", "5.2", 8.00, 0.20, 40.00},
+		{"fable", "5", 10.00, 1.00, 50.00},
+		{"gpt", "6.2-astra", 8.00, 0.40, 40.00},
+		{"gpt", "6-astra", 10.00, 1.00, 50.00},
+		{"gpt", "6.1-sol", 2.00, 0.10, 10.00},
+		{"gpt", "6.1-terra", 1.00, 0.05, 5.00},
+		{"gpt", "6-luna", 0.10, 0.01, 0.50},
+		{"gpt", "5.6-sol", 4.00, 0.40, 20.00},
+		{"grok", "4.7", 2.00, 0.50, 6.00},
+		{"grok", "4.5", 2.00, 0.30, 6.00},
+		{"gemini", "3.1-pro", 2.00, 0.20, 12.00},
+	}
+
+	table := DefaultAIPrices()
+	for _, c := range cases {
+		price, ok := table.Lookup(c.model, c.version)
+		require.True(t, ok, "%s %s", c.model, c.version)
+		assert.Equal(t, AIModelPrice{Input: c.input, CachedInput: c.cached, Output: c.output}, price, "%s %s", c.model, c.version)
+	}
+}
+
+// Plugins add the reasoning effort or a mode to the version ("6-astra-high",
+// "4.7-build-fast"). The price belongs to the version without it; falling back to the
+// newest version instead would price GPT-6 Astra as GPT-6.2 Astra.
+func TestAIPrices_VersionSuffixFallsBackToTheVersionItBelongsTo(t *testing.T) {
+	table := DefaultAIPrices()
+
+	for version, base := range map[string]string{
+		"6-astra-high":     "6-astra",
+		"6.2-astra-medium": "6.2-astra",
+		"6.1-terra-high":   "6.1-terra",
+		"6-sol-medium":     "6-sol",
+		"6-luna-medium":    "6-luna",
+		"5.6-sol-high":     "5.6-sol",
+	} {
+		require.Contains(t, table["gpt"], base, "base version must be in the table")
+		got, ok := table.Lookup("gpt", version)
+		require.True(t, ok, version)
+		want, _ := table.Lookup("gpt", base)
+		assert.Equal(t, want, got, version)
+	}
+
+	require.Contains(t, table["grok"], "4.7")
+	got, _ := table.Lookup("grok", "4.7-build-fast")
+	want, _ := table.Lookup("grok", "4.7")
+	assert.Equal(t, want, got)
+}
+
 func TestAIPrices_SonnetWrappersShareTheSameRate(t *testing.T) {
 	table := DefaultAIPrices()
 
