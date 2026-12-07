@@ -225,6 +225,7 @@ func main() {
 		go leaderboardService.Schedule()
 	}
 
+	routes.SetBranding(brandingService)
 	routes.Init()
 
 	// API Handlers

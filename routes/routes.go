@@ -10,14 +10,32 @@ import (
 	"github.com/duke-git/lancet/v2/datetime"
 	"github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/models"
+	"github.com/muety/wakapi/services"
 	"github.com/muety/wakapi/utils"
 	"github.com/muety/wakapi/views"
 )
 
 var templates map[string]*template.Template
 
+// brandingSrvc names the instance on server-rendered pages. nil until main wires it;
+// the "brand" template func then falls back to the config.
+var brandingSrvc services.IBrandingService
+
+func SetBranding(service services.IBrandingService) {
+	brandingSrvc = service
+}
+
 func Init() {
 	loadTemplates()
+}
+
+func currentBranding() models.Branding {
+	if brandingSrvc != nil {
+		if b := brandingSrvc.Get(); b != nil {
+			return *b
+		}
+	}
+	return models.Branding{InstanceName: config.Get().Branding.InstanceName}
 }
 
 func DefaultTemplateFuncs() template.FuncMap {
@@ -42,6 +60,7 @@ func DefaultTemplateFuncs() template.FuncMap {
 		"entityTypes":    models.SummaryTypes,
 		"strslice":       utils.SubSlice[string],
 		"typeName":       typeName,
+		"brand":          currentBranding,
 		"isDev": func() bool {
 			return config.Get().IsDev()
 		},

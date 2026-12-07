@@ -15,7 +15,7 @@
     <div class="grow max-w-lg mt-10">
         <div class="mb-8">
             <h1 class="h1">Welcome!</h1>
-            <span class="text-secondary">Log in to continue using Wakapi. First time? Check out the <a href="setup" class="text-foreground hover:text-secondary">setup instructions</a>.</span>
+            <span class="text-secondary">Log in to continue using {{ (brand).InstanceName }}. First time? Check out the <a href="setup" class="text-foreground hover:text-secondary">setup instructions</a>.</span>
         </div>
         {{ if not .DisableLocalAuth }}
         <form action="login" method="post" class="mb-8">

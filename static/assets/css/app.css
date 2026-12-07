@@ -4,7 +4,8 @@
 
 /* Base definition */
 body {
-    font-family: 'Source Sans 3', 'Roboto', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif;
+    font-family: 'Bricolage Grotesque Variable', 'Helvetica Neue', 'Helvetica', 'Arial', sans-serif;
+    font-variant-numeric: tabular-nums;
     position: relative;
 }
 
@@ -16,16 +17,18 @@ main {
     display: none;
 }
 
+/* KanuTime "Night Glow", the same tokens as the app (frontend/src/styles/index.css). */
 :root {
-  --background: 17 24 39;
-  --card: 36 43 58;
-  --muted: 107 114 128;
-  --secondary: 156 163 175;
-  --foreground: 209 213 219;
-  --focused: 31 41 55;
+  --background: 16 15 24;    /* #100f18 */
+  --card: 23 21 31;          /* #17151f */
+  --muted: 143 138 164;      /* #8f8aa4 */
+  --secondary: 178 174 196;  /* #b2aec4 */
+  --foreground: 239 237 247; /* #efedf7 */
+  --focused: 29 27 40;       /* #1d1b28 */
   --primary: 255 255 255;
-  --accent: 4 120 87;
-  --danger: 220 38 38;
+  --accent: 255 197 61;      /* #ffc53d */
+  --on-accent: 23 19 10;     /* #17130a, text on amber */
+  --danger: 230 103 103;     /* #e66767 */
 }
 
 /* Additional classes */
@@ -59,7 +62,7 @@ main {
 
 /* Custom classes */
 .h1 {
-    @apply font-semibold text-3xl text-primary m-0
+    @apply font-extrabold tracking-tight text-3xl text-primary m-0
 }
 
 .h1-subcaption {
@@ -75,7 +78,7 @@ main {
 }
 
 .btn-primary {
-    @apply py-2 px-4 font-semibold rounded bg-accent hover:bg-accent/80 text-primary text-sm;
+    @apply py-2 px-4 font-semibold rounded-lg bg-accent hover:brightness-110 text-[rgb(var(--on-accent))] text-sm;
 }
 
 .btn-danger {

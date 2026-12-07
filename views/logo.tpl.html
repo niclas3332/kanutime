@@ -1,3 +1,9 @@
-<a id="logo-container" class="text-2xl font-semibold text-foreground inline-block align-middle" href="">
-    <img src="assets/images/logo.svg" width="110px" height="42px" alt="Logo">
+{{ $brand := brand }}
+<a id="logo-container" class="inline-flex items-center gap-2.5 align-middle text-2xl font-extrabold tracking-tight text-primary" href="">
+    {{ if $brand.LogoUrl }}
+    <img src="{{ $brand.LogoUrl | urlSafe }}" class="h-8 w-8 object-contain" alt="">
+    {{ else }}
+    <svg viewBox="0 0 56 56" class="h-8 w-8" aria-hidden="true"><path d="M5 24h46l-8 12H13z" fill="#ffc53d"/><path d="M34 6l-9 28" stroke="#a98bff" stroke-width="5" stroke-linecap="round"/><path d="M6 46q6-5 11 0t11 0 11 0 11 0" fill="none" stroke="#4fc3ff" stroke-width="4" stroke-linecap="round"/></svg>
+    {{ end }}
+    <span>{{ $brand.InstanceName }}</span>
 </a>
