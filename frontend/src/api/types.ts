@@ -296,6 +296,16 @@ export type AIModelStat = {
   session_count: number
 }
 
+/** AI work of one agent (the tool that ran the models, e.g. Claude Code or Codex). */
+export type AIAgentStat = {
+  agent: string
+  lines: AILines
+  tokens: AITokens
+  cost: AICost
+  prompt_count: number
+  session_count: number
+}
+
 export type AIDayStat = {
   date: string
   lines: AILines
@@ -327,7 +337,9 @@ export type AIOverviewResponse = {
     tokens_tracked: AITokens
     cost_tracked: AICost
   }
+  /** Includes the model "unknown" for AI work whose heartbeats named no model. */
   by_model: AIModelStat[]
+  by_agent: AIAgentStat[]
   by_day: AIDayStat[]
   by_project: AIProjectStat[]
   ai_seconds: number

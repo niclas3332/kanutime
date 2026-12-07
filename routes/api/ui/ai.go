@@ -67,7 +67,7 @@ type aiTotalsDTO struct {
 	HeartbeatCount    int           `json:"heartbeat_count"`
 	// UnpricedTokens are tokens whose model has no entry in the price table, so they
 	// contribute nothing to the cost. Some plugins report AI usage without naming a
-	// model - the editor lands in that field instead - and without this the total would
+	// model (it shows up as models.AIUnknownModel), and without this the total would
 	// look complete while quietly excluding them.
 	UnpricedTokens int64 `json:"unpriced_tokens"`
 
@@ -89,10 +89,20 @@ type aiModelDTO struct {
 	Lines   aiLinesDTO    `json:"lines"`
 	Tokens  aiTokensDTO   `json:"tokens"`
 	Cost    models.AICost `json:"cost"`
-	// Seconds is not available per model - the summaries key on the editor, which for
-	// AI heartbeats is the model name but is not split by version.
+	// Seconds is not available per model - the summaries are not split by model version.
 	PromptCount  int `json:"prompt_count"`
 	SessionCount int `json:"session_count"`
+}
+
+// aiAgentDTO is the AI work of one agent, the tool that ran the models (Claude Code,
+// Codex, ...), across all models it used.
+type aiAgentDTO struct {
+	Agent        string        `json:"agent"`
+	Lines        aiLinesDTO    `json:"lines"`
+	Tokens       aiTokensDTO   `json:"tokens"`
+	Cost         models.AICost `json:"cost"`
+	PromptCount  int           `json:"prompt_count"`
+	SessionCount int           `json:"session_count"`
 }
 
 type aiDayDTO struct {
@@ -119,6 +129,7 @@ type aiOverviewResponse struct {
 
 	Totals    aiTotalsDTO    `json:"totals"`
 	ByModel   []aiModelDTO   `json:"by_model"`
+	ByAgent   []aiAgentDTO   `json:"by_agent"`
 	ByDay     []aiDayDTO     `json:"by_day"`
 	ByProject []aiProjectDTO `json:"by_project"`
 
@@ -159,6 +170,7 @@ func (h *AIHandler) GetOverview(w http.ResponseWriter, r *http.Request) {
 		To:               params.To,
 		PricesConfigured: h.aiStatsSrvc.HasStoredPrices(),
 		ByModel:          []aiModelDTO{},
+		ByAgent:          []aiAgentDTO{},
 		ByDay:            []aiDayDTO{},
 		ByProject:        []aiProjectDTO{},
 	}
@@ -187,12 +199,13 @@ func (h *AIHandler) GetOverview(w http.ResponseWriter, r *http.Request) {
 	helpers.RespondJSON(w, r, http.StatusOK, response)
 }
 
-// buildAggregates folds the daily rows into the four views the screen shows. Grouping
+// buildAggregates folds the daily rows into the views the screen shows. Grouping
 // happens here rather than in SQL so one read of the range answers all of them.
 func buildAggregates(response *aiOverviewResponse, stats []*models.AIStatsDaily, sessions []*models.AISessionDaily, prices models.AIPriceTable) {
 	type modelKey struct{ model, version string }
 
 	byModel := map[modelKey]*aiModelDTO{}
+	byAgent := map[string]*aiAgentDTO{}
 	byDay := map[time.Time]*aiDayDTO{}
 	byProject := map[string]*aiProjectDTO{}
 
@@ -251,6 +264,16 @@ func buildAggregates(response *aiOverviewResponse, stats []*models.AIStatsDaily,
 			addTokens(&entry.Tokens, row)
 			addCost(&entry.Cost, cost)
 			entry.PromptCount += row.PromptCount
+
+			agent, ok := byAgent[row.Agent]
+			if !ok {
+				agent = &aiAgentDTO{Agent: row.Agent}
+				byAgent[row.Agent] = agent
+			}
+			addLines(&agent.Lines, row)
+			addTokens(&agent.Tokens, row)
+			addCost(&agent.Cost, cost)
+			agent.PromptCount += row.PromptCount
 		}
 
 		date := row.Date.T()
@@ -277,6 +300,7 @@ func buildAggregates(response *aiOverviewResponse, stats []*models.AIStatsDaily,
 	// Sessions are counted from their own table so one spanning two projects counts once.
 	seen := map[string]bool{}
 	sessionsByModel := map[string]int{}
+	sessionsByAgent := map[string]int{}
 	for _, session := range sessions {
 		if seen[session.SessionID] {
 			continue
@@ -284,6 +308,7 @@ func buildAggregates(response *aiOverviewResponse, stats []*models.AIStatsDaily,
 		seen[session.SessionID] = true
 		response.Totals.SessionCount++
 		sessionsByModel[session.Model]++
+		sessionsByAgent[session.Agent]++
 	}
 
 	for key, entry := range byModel {
@@ -292,6 +317,14 @@ func buildAggregates(response *aiOverviewResponse, stats []*models.AIStatsDaily,
 	}
 	sort.Slice(response.ByModel, func(i, j int) bool {
 		return response.ByModel[i].Tokens.Total > response.ByModel[j].Tokens.Total
+	})
+
+	for name, entry := range byAgent {
+		entry.SessionCount = sessionsByAgent[name]
+		response.ByAgent = append(response.ByAgent, *entry)
+	}
+	sort.Slice(response.ByAgent, func(i, j int) bool {
+		return response.ByAgent[i].Tokens.Total > response.ByAgent[j].Tokens.Total
 	})
 
 	for _, day := range byDay {

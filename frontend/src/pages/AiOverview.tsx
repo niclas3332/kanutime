@@ -1,7 +1,7 @@
-import { useMemo } from 'react'
-import { useSearchParams } from 'react-router'
+import { useMemo, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
 
-import { useAIFiles, useAIOverview } from '@/api/queries'
+import { useAIFiles, useAIOverview, useBootstrap } from '@/api/queries'
 import type { AICost, AIFile, AILines, AIOverviewResponse, AITokens } from '@/api/types'
 import { toApiParams } from '@/lib/interval'
 import { fileName } from '@/lib/entities'
@@ -156,7 +156,27 @@ export function AiOverviewPage() {
           </div>
 
           <Card title="By model" meta={`${data.by_model.length} in this range`}>
-            <ModelTable data={data} />
+            <UsageTable
+              firstColumn="Model"
+              emptyMessage="No model reported any tokens in this range."
+              rows={data.by_model.map((model) => ({
+                key: `${model.model}-${model.version}`,
+                label: <ModelLabel model={model.model} version={model.version} />,
+                ...model,
+              }))}
+            />
+          </Card>
+
+          <Card title="By agent" meta="the tool that ran the models">
+            <UsageTable
+              firstColumn="Agent"
+              emptyMessage="No agent reported any tokens in this range."
+              rows={data.by_agent.map((agent) => ({
+                key: agent.agent,
+                label: <span className="text-fg">{agent.agent || 'unknown'}</span>,
+                ...agent,
+              }))}
+            />
           </Card>
 
           <Card title="By day" meta="AI against hand-written lines">
@@ -217,7 +237,8 @@ export function AiOverviewPage() {
  * tokens is worse than no cost at all if the reader does not know it.
  */
 function Accuracy({ data }: { data: AIOverviewResponse }) {
-  const notes: string[] = []
+  const isAdmin = useBootstrap().data?.user.is_admin ?? false
+  const notes: ReactNode[] = []
 
   if (!data.cached_tokens_since) {
     notes.push(
@@ -235,7 +256,17 @@ function Accuracy({ data }: { data: AIOverviewResponse }) {
     // what this note is for.
     const share = exact < 1 ? 'under 1' : Math.round(exact).toString()
     notes.push(
-      `${formatTokens(data.totals.unpriced_tokens)} tokens (${share}%) come from models with no price configured and cost nothing here. Some plugins report AI usage without naming a model.`,
+      <>
+        {`${formatTokens(data.totals.unpriced_tokens)} tokens (${share}%) have no price and cost nothing here: their model is missing from the price table, or the plugin did not report a model at all.`}
+        {isAdmin && (
+          <>
+            {' '}
+            <Link to="/settings?tab=admin" className="text-fg underline underline-offset-2 hover:text-accent">
+              Edit AI prices
+            </Link>
+          </>
+        )}
+      </>,
     )
   }
 
@@ -247,17 +278,55 @@ function Accuracy({ data }: { data: AIOverviewResponse }) {
     <div className="rounded-lg border border-ink-700 bg-ink-850 px-4 py-3">
       <p className="eyebrow mb-1.5">How exact this is</p>
       <ul className="space-y-1 text-xs text-fg-muted">
-        {notes.map((note) => (
-          <li key={note}>{note}</li>
+        {notes.map((note, index) => (
+          <li key={index}>{note}</li>
         ))}
       </ul>
     </div>
   )
 }
 
-function ModelTable({ data }: { data: AIOverviewResponse }) {
-  if (data.by_model.length === 0) {
-    return <EmptyState message="No model reported any tokens in this range." />
+/** The model the server reports for AI work whose heartbeats did not name one. */
+const UNKNOWN_MODEL = 'unknown'
+
+function ModelLabel({ model, version }: { model: string; version: string }) {
+  if (model === UNKNOWN_MODEL) {
+    return (
+      <>
+        <span className="text-fg">Unknown model</span>
+        <span className="ml-1.5 text-xs text-fg-subtle">The plugin did not report which model ran</span>
+      </>
+    )
+  }
+  return (
+    <>
+      <span className="text-fg">{model}</span>
+      {version && <span className="ml-1.5 text-fg-subtle">{version}</span>}
+    </>
+  )
+}
+
+type UsageRow = {
+  key: string
+  label: ReactNode
+  lines: AILines
+  tokens: AITokens
+  cost: AICost
+  prompt_count: number
+}
+
+/** Tokens, lines, prompts and cost per model or per agent: the same columns for both. */
+function UsageTable({
+  firstColumn,
+  rows,
+  emptyMessage,
+}: {
+  firstColumn: string
+  rows: UsageRow[]
+  emptyMessage: string
+}) {
+  if (rows.length === 0) {
+    return <EmptyState message={emptyMessage} />
   }
 
   return (
@@ -265,7 +334,7 @@ function ModelTable({ data }: { data: AIOverviewResponse }) {
       <table className="w-full min-w-[44rem] text-sm">
         <thead>
           <tr className="border-b border-ink-700 text-left">
-            <th className="eyebrow pb-2 font-normal">Model</th>
+            <th className="eyebrow pb-2 font-normal">{firstColumn}</th>
             <th className="eyebrow pb-2 text-right font-normal">Cache</th>
             <th className="eyebrow pb-2 text-right font-normal">Input</th>
             <th className="eyebrow pb-2 text-right font-normal">Output</th>
@@ -275,22 +344,19 @@ function ModelTable({ data }: { data: AIOverviewResponse }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-ink-700">
-          {data.by_model.map((model) => (
-            <tr key={`${model.model}-${model.version}`}>
-              <td className="py-2 pr-3">
-                <span className="text-fg">{model.model}</span>
-                {model.version && <span className="ml-1.5 text-fg-subtle">{model.version}</span>}
-              </td>
-              <TokenCell tokens={model.tokens} field="cached_input" />
-              <TokenCell tokens={model.tokens} field="input" />
-              <TokenCell tokens={model.tokens} field="output" />
+          {rows.map((row) => (
+            <tr key={row.key}>
+              <td className="py-2 pr-3">{row.label}</td>
+              <TokenCell tokens={row.tokens} field="cached_input" />
+              <TokenCell tokens={row.tokens} field="input" />
+              <TokenCell tokens={row.tokens} field="output" />
               <td className="tabular py-2 text-right text-fg-muted">
-                {formatCount(lineVolume(model.lines, 'ai'))}
+                {formatCount(lineVolume(row.lines, 'ai'))}
               </td>
               <td className="tabular py-2 text-right text-fg-muted">
-                {formatCount(model.prompt_count)}
+                {formatCount(row.prompt_count)}
               </td>
-              <CostCell cost={model.cost} />
+              <CostCell cost={row.cost} />
             </tr>
           ))}
         </tbody>
