@@ -194,6 +194,57 @@ func TestAIStats_ModelVersionsAreKeptApart(t *testing.T) {
 	assert.Equal(t, int64(200), versions["4.8"])
 }
 
+// The same model run by two agents (Claude Code and Codex, say) is two rows: the agent
+// is what the user picked, and the overview breaks it down by agent.
+func TestAIStats_AgentsAreKeptApart(t *testing.T) {
+	user := aiTestUser()
+	day := time.Date(2026, 8, 18, 14, 0, 0, 0, time.UTC)
+
+	claude := aiHeartbeat(day, "wakapi", "Claude", "wakatime/v2.28.4 (darwin) go1.27.3 opus/5-5 claude-code/2.1.337")
+	claude.AIModel = "Opus"
+	claude.AIInputTokens = 10
+	codex := aiHeartbeat(day, "wakapi", "Codex-cli", "wakatime/v2.28.4 (darwin) go1.27.3 opus/5-5 codex-cli/0.172.0")
+	codex.AIModel = "Opus"
+	codex.AIInputTokens = 20
+
+	stats, _ := computeTestDay(t, user, day, []*models.Heartbeat{claude, codex})
+
+	require.Len(t, stats, 2)
+	agents := map[string]string{}
+	for _, row := range stats {
+		agents[row.Agent] = row.Model
+	}
+	assert.Equal(t, map[string]string{"claude": "opus", "codex-cli": "opus"}, agents)
+}
+
+// An AI heartbeat that names no model is still AI work. It must not land in the row
+// with an empty model, which is the human side of the split.
+func TestAIStats_UnknownModelIsNotTheHumanRow(t *testing.T) {
+	user := aiTestUser()
+	day := time.Date(2026, 8, 18, 10, 0, 0, 0, time.UTC)
+
+	ai := aiHeartbeat(day, "wakapi", "Claude", "wakatime/v2.28.4 (darwin) go1.27.3 claude-code/2.1.337 claude-code-wakatime/4.1.0")
+	ai.AILineChanges = 7
+	human := &models.Heartbeat{
+		UserID: "alice", Time: models.CustomTime(day), Project: "wakapi",
+		Category: "coding", Editor: "PhpStorm", HumanLineChanges: 3,
+	}
+
+	stats, _ := computeTestDay(t, user, day, []*models.Heartbeat{ai, human})
+
+	require.Len(t, stats, 2)
+	for _, row := range stats {
+		if row.AILinesAdded > 0 {
+			assert.Equal(t, models.AIUnknownModel, row.Model)
+			assert.Equal(t, "claude", row.Agent)
+		} else {
+			assert.Equal(t, "", row.Model)
+			assert.Equal(t, "", row.Agent)
+			assert.Equal(t, 3, row.HumanLinesAdded)
+		}
+	}
+}
+
 // The day boundary is midnight where the user is, not where the server is.
 func TestAIStats_DayBoundsFollowTheUsersTimeZone(t *testing.T) {
 	user := &models.User{ID: "alice", Location: "Europe/Berlin"}

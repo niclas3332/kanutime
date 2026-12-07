@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// AIStatsDaily is one day's AI activity for a user, split by project and model.
+// AIStatsDaily is one day's AI activity for a user, split by project, model and agent.
 //
 // It exists because the raw signal lives on individual heartbeats, which are far too
 // many to aggregate on every page load: a year of activity is hundreds of thousands of
@@ -14,14 +14,23 @@ import (
 //
 // Column widths are deliberately below the varchar(191) the rest of the schema uses,
 // so the composite unique index stays well inside InnoDB's 3072 byte key limit.
+//
+// The unique index carries the agent since 2026-12-07. It got a new name because
+// AutoMigrate never changes an existing index; the old idx_ai_stats_daily_key is dropped
+// by the pre-migration 20261207-replace_ai_stats_daily_key.
 type AIStatsDaily struct {
 	ID     uint   `gorm:"primaryKey"`
-	UserID string `gorm:"not null; size:191; uniqueIndex:idx_ai_stats_daily_key,priority:1; index:idx_ai_stats_daily_user_date,priority:1"`
+	UserID string `gorm:"not null; size:191; uniqueIndex:idx_ai_stats_daily_agent_key,priority:1; index:idx_ai_stats_daily_user_date,priority:1"`
 	// Date is midnight in the user's own time zone, which is where their day starts.
-	Date         CustomTime `gorm:"not null; uniqueIndex:idx_ai_stats_daily_key,priority:2; index:idx_ai_stats_daily_user_date,priority:2"`
-	Project      string     `gorm:"size:191; uniqueIndex:idx_ai_stats_daily_key,priority:3"`
-	Model        string     `gorm:"size:64; uniqueIndex:idx_ai_stats_daily_key,priority:4"`
-	ModelVersion string     `gorm:"size:32; uniqueIndex:idx_ai_stats_daily_key,priority:5"`
+	Date    CustomTime `gorm:"not null; uniqueIndex:idx_ai_stats_daily_agent_key,priority:2; index:idx_ai_stats_daily_user_date,priority:2"`
+	Project string     `gorm:"size:191; uniqueIndex:idx_ai_stats_daily_agent_key,priority:3"`
+	// Model is the lowercased model name ("opus"), AIUnknownModel for AI work that did
+	// not say which model ran, and empty for the human side of the split.
+	Model        string `gorm:"size:64; uniqueIndex:idx_ai_stats_daily_agent_key,priority:4"`
+	ModelVersion string `gorm:"size:32; uniqueIndex:idx_ai_stats_daily_agent_key,priority:5"`
+	// Agent is the tool that ran the model ("claude", "codex-cli"), i.e. the heartbeat's
+	// editor. Empty for the human side.
+	Agent string `gorm:"size:64; not null; default:''; uniqueIndex:idx_ai_stats_daily_agent_key,priority:6"`
 
 	// Line changes arrive as signed deltas - negative when a file shrank - so they are
 	// split by sign on the way in. Storing only the sum would make "how much did you
@@ -83,6 +92,7 @@ type AISessionDaily struct {
 	SessionID string     `gorm:"size:128; uniqueIndex:idx_ai_sessions_daily_key,priority:3"`
 	Project   string     `gorm:"size:191"`
 	Model     string     `gorm:"size:64"`
+	Agent     string     `gorm:"size:64"`
 }
 
 func (AISessionDaily) TableName() string {
@@ -94,49 +104,13 @@ func (AISessionDaily) TableName() string {
 // names, which would go stale the moment a new model ships.
 const AICategory = "ai coding"
 
+// AIUnknownModel is the model of AI work whose heartbeats did not name a model, e.g. an
+// IDE reporting its own AI usage. It is an AI row with no price, not the human row.
+const AIUnknownModel = "unknown"
+
 // IsAI reports whether a heartbeat describes AI-assisted work.
 func (h *Heartbeat) IsAI() bool {
 	return strings.EqualFold(h.Category, AICategory)
-}
-
-// EditorAsAIModel returns the model name and version behind an AI heartbeat.
-// Renamed from AIModel during the upstream merge, which added an AIModel field.
-//
-// The name is the editor column. For AI heartbeats that is the model, because the user
-// agent is positional and the ingestion parser already picks that position out:
-// "wakatime/v2.23.0 (darwin) go1.26.5 opus/5 claude-code/2.1.220" stores "Opus". No
-// list of known model names is involved, so a model shipped tomorrow is handled like
-// any other.
-//
-// The version is not stored anywhere, so it is read back out of the user agent by
-// matching the same token: "opus/5" gives "5", "opus/4-8" gives "4.8". Normalising it
-// this way makes it a price table key; a build date suffix is dropped, so
-// "haiku/4-5-20251001" gives "4.5".
-//
-// Known limitation: some plugins report category "ai coding" without naming a model at
-// all (a JetBrains IDE sending its own AI usage, say). For those the editor is the IDE,
-// so that is what shows up as the model. It carries no price, which is the honest
-// answer - the heartbeat genuinely does not say which model ran.
-func (h *Heartbeat) EditorAsAIModel() (model string, version string) {
-	model = strings.ToLower(strings.TrimSpace(h.Editor))
-	if model == "" {
-		return "", ""
-	}
-	return model, versionFromUserAgent(h.UserAgent, model)
-}
-
-// versionFromUserAgent finds the "<name>/<version>" token belonging to the given name.
-func versionFromUserAgent(userAgent, name string) string {
-	for _, field := range strings.Fields(userAgent) {
-		token, rest, found := strings.Cut(field, "/")
-		if !found {
-			continue
-		}
-		if strings.ToLower(token) == name {
-			return NormalizeModelVersion(rest)
-		}
-	}
-	return ""
 }
 
 // NormalizeModelVersion turns a user agent's version token into a price table key.
@@ -200,4 +174,5 @@ type AIStatsKey struct {
 	Project      string
 	Model        string
 	ModelVersion string
+	Agent        string
 }

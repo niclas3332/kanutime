@@ -125,12 +125,12 @@ func (srv *AIStatsService) computeDay(user *models.User, from, to time.Time) ([]
 	for heartbeat := range heartbeats {
 		isAI := heartbeat.IsAI()
 
-		var model, version string
+		var model, version, agent string
 		if isAI {
-			model, version = heartbeat.EditorAsAIModel()
+			model, version, agent = resolveAIModel(heartbeat)
 		}
 
-		key := models.AIStatsKey{Date: from, Project: heartbeat.Project, Model: model, ModelVersion: version}
+		key := models.AIStatsKey{Date: from, Project: heartbeat.Project, Model: model, ModelVersion: version, Agent: agent}
 		row, ok := statsByKey[key]
 		if !ok {
 			row = &models.AIStatsDaily{
@@ -139,6 +139,7 @@ func (srv *AIStatsService) computeDay(user *models.User, from, to time.Time) ([]
 				Project:      heartbeat.Project,
 				Model:        model,
 				ModelVersion: version,
+				Agent:        agent,
 			}
 			statsByKey[key] = row
 		}
@@ -172,6 +173,7 @@ func (srv *AIStatsService) computeDay(user *models.User, from, to time.Time) ([]
 					SessionID: heartbeat.AISession,
 					Project:   heartbeat.Project,
 					Model:     model,
+					Agent:     agent,
 				}
 			}
 		}
