@@ -167,6 +167,21 @@ func (r *HeartbeatRepository) GetAllWithinByFilters(from, to time.Time, user *mo
 	return heartbeats, nil
 }
 
+// GetAIActivityWithin returns the heartbeats of a range that carry a prompt or line
+// changes, oldest first, with only the columns needed to attribute them to sessions
+// and filters. Those are a small part of all heartbeats, so a year stays one cheap
+// query instead of streaming every heartbeat.
+func (r *HeartbeatRepository) GetAIActivityWithin(from, to time.Time, user *models.User) ([]*models.Heartbeat, error) {
+	var heartbeats []*models.Heartbeat
+	q := r.buildTimeFilteredQuery(user.ID, from.Local(), to.Local()).
+		Select("time, entity, type, category, project, branch, language, editor, operating_system, machine, ai_line_changes, human_line_changes, a_iprompt_length").
+		Where("(a_iprompt_length > 0 OR ai_line_changes <> 0 OR human_line_changes <> 0)")
+	if err := q.Find(&heartbeats).Error; err != nil {
+		return nil, err
+	}
+	return heartbeats, nil
+}
+
 func (r *HeartbeatRepository) StreamWithinByFilters(from, to time.Time, user *models.User, filterMap map[string][]string) (chan *models.Heartbeat, error) {
 	out := make(chan *models.Heartbeat, streamBufferSize)
 

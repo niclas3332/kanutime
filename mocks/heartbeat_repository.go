@@ -178,6 +178,14 @@ func (m *HeartbeatRepositoryMock) GetUserProjectStats(user *models.User, from, t
 	return nil, args.Error(1)
 }
 
+func (m *HeartbeatRepositoryMock) GetAIActivityWithin(from, to time.Time, user *models.User) ([]*models.Heartbeat, error) {
+	args := m.Called(from, to, user)
+	if args.Get(0) != nil {
+		return args.Get(0).([]*models.Heartbeat), args.Error(1)
+	}
+	return nil, args.Error(1)
+}
+
 func (m *HeartbeatRepositoryMock) GetUserAgentsByUser(user *models.User) ([]*models.UserAgent, error) {
 	args := m.Called(user)
 	if args.Get(0) != nil {

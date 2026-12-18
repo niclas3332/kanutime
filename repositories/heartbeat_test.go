@@ -142,3 +142,40 @@ func (suite *HeartbeatRepositoryTestSuite) streamEntitiesExcluding(exclusions []
 	}
 	return entities
 }
+
+func (suite *HeartbeatRepositoryTestSuite) TestGetAIActivityWithin() {
+	from := suite.TestStartTime.Add(5 * time.Hour)
+	for i, heartbeat := range []models.Heartbeat{
+		{Entity: "plain", Project: "kanu"},
+		{Entity: "prompt", Project: "kanu", Category: models.HeartbeatCategoryAiCoding, AIPromptLength: 42},
+		{Entity: "ai-lines", Project: "kanu", Category: models.HeartbeatCategoryAiCoding, AILineChanges: -3},
+		{Entity: "human-lines", Project: "boat", Language: "Go", HumanLineChanges: 5},
+		{Entity: "too-late", Project: "kanu", AIPromptLength: 1},
+	} {
+		heartbeat.UserID = suite.TestUser.ID
+		heartbeat.Time = models.CustomTime(from.Add(time.Duration(i) * time.Minute))
+		if heartbeat.Entity == "too-late" {
+			heartbeat.Time = models.CustomTime(from.Add(time.Hour))
+		}
+		heartbeat.Hashed()
+		suite.Require().NoError(suite.TestDb.Create(&heartbeat).Error)
+		suite.T().Cleanup(func() { suite.NoError(suite.TestDb.Delete(&heartbeat).Error) })
+	}
+
+	sut := NewHeartbeatRepository(suite.TestDb)
+	heartbeats, err := sut.GetAIActivityWithin(from, from.Add(time.Hour), suite.TestUser)
+	suite.Require().NoError(err)
+
+	var entities []string
+	for _, h := range heartbeats {
+		entities = append(entities, h.Entity)
+	}
+	suite.Equal([]string{"prompt", "ai-lines", "human-lines"}, entities)
+	suite.Equal(42, heartbeats[0].AIPromptLength)
+	suite.Equal(models.HeartbeatCategoryAiCoding, heartbeats[1].Category)
+	suite.Equal(-3, heartbeats[1].AILineChanges)
+	suite.Equal("boat", heartbeats[2].Project)
+	suite.Equal("Go", heartbeats[2].Language)
+	suite.Equal(5, heartbeats[2].HumanLineChanges)
+	suite.True(heartbeats[0].Time.T().Equal(from.Add(time.Minute)))
+}
