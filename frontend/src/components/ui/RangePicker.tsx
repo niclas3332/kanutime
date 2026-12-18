@@ -149,7 +149,7 @@ export function RangePicker({ periodStart }: RangePickerProps) {
                     (option.value === interval ? 'font-semibold text-accent' : 'text-fg')
                   }
                 >
-                  {t(`range.${option.value}` as MessageKey)}
+                  {t(option.label)}
                   <kbd className="rounded border border-ink-700 px-1 text-[10px] text-fg-subtle">
                     {option.hotkey.toUpperCase()}
                   </kbd>

@@ -278,6 +278,19 @@ export type InsightsResponse = {
   language_colors: Record<string, string>
   editor_colors: Record<string, string>
   os_colors: Record<string, string>
+  /** The period before the range, the default for comparing; null for all time and in Wrapped. */
+  previous?: { from: string; to: string } | null
+}
+
+/** Coded time per project, summed into day, week (7 days from the range start) or month buckets. */
+export type SeriesResponse = {
+  from: string
+  to: string
+  bucket: 'day' | 'week' | 'month'
+  /** Start of every bucket. */
+  buckets: string[]
+  /** Busiest project first; `seconds` has one value per bucket. */
+  projects: { project: string; seconds: number[] }[]
 }
 
 export type WrappedResponse = InsightsResponse & { year: number }

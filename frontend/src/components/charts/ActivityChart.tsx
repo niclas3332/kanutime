@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { appUrl } from '@/api/client'
+import { useT } from '@/i18n'
 import { EmptyState, Skeleton } from '@/components/ui/State'
 
 type ChartTarget = { userId: string; project?: string }
@@ -23,15 +24,16 @@ function chartUrl({ userId, project }: ChartTarget, styled: boolean): string {
  * presentation choices, not something to hand to a readme.
  */
 export function ActivityShareLink(target: ChartTarget) {
+  const t = useT()
   return (
     <a
       href={chartUrl(target, false)}
       target="_blank"
       rel="noreferrer noopener"
-      title="Open the chart image, e.g. to embed it in a readme"
+      title={t('chart.activityShareTitle')}
       className="rounded border border-ink-700 px-2 py-1 text-xs text-fg-muted transition-colors hover:border-ink-600 hover:text-fg"
     >
-      Share
+      {t('chart.activityShare')}
     </a>
   )
 }
@@ -49,6 +51,7 @@ export function ActivityShareLink(target: ChartTarget) {
  * own group so it cannot repaint the rest of the page.
  */
 export function ActivityChart({ userId, project }: ChartTarget) {
+  const t = useT()
   const url = chartUrl({ userId, project }, true)
 
   const { data, isPending, isError } = useQuery({
@@ -63,7 +66,7 @@ export function ActivityChart({ userId, project }: ChartTarget) {
 
   if (isPending) return <Skeleton className="h-32 w-full" />
   if (isError || !data) {
-    return <EmptyState message="The activity chart could not be loaded." />
+    return <EmptyState message={t('chart.activityError')} />
   }
 
   return (
@@ -71,11 +74,7 @@ export function ActivityChart({ userId, project }: ChartTarget) {
       <div
         className="block min-w-[46rem] [&>svg]:h-auto [&>svg]:max-w-full"
         role="img"
-        aria-label={
-          project
-            ? `Coding activity on ${project} over the past twelve months`
-            : 'Coding activity over the past twelve months'
-        }
+        aria-label={project ? t('chart.activityLabelProject', { project }) : t('chart.activityLabel')}
         dangerouslySetInnerHTML={{ __html: data }}
       />
     </div>

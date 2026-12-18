@@ -1,3 +1,5 @@
+import type { MessageKey, Translate } from '@/i18n'
+
 import { serverConfig } from './bootstrap'
 
 /**
@@ -10,28 +12,31 @@ export const DEFAULT_INTERVAL = 'today'
 
 export type IntervalOption = {
   value: string
-  label: string
+  /** Message key of the label, translated with useT(). */
+  label: MessageKey
   /** Single-key shortcut, carried over from the legacy time picker. */
   hotkey: string
 }
 
 /** Same options and shortcuts the legacy time picker offered. */
 export const INTERVAL_OPTIONS: IntervalOption[] = [
-  { value: 'today', label: 'Today', hotkey: 'd' },
-  { value: 'yesterday', label: 'Yesterday', hotkey: 'e' },
-  { value: 'week', label: 'This Week', hotkey: 'w' },
-  { value: 'month', label: 'This Month', hotkey: 'm' },
-  { value: 'year', label: 'This Year', hotkey: 'y' },
-  { value: 'last_7_days', label: 'Past 7 Days', hotkey: '1' },
-  { value: 'last_30_days', label: 'Past 30 Days', hotkey: '2' },
-  { value: 'last_6_months', label: 'Past 6 Months', hotkey: '3' },
-  { value: 'last_12_months', label: 'Past 12 Months', hotkey: '4' },
-  { value: 'any', label: 'All Time', hotkey: 'a' },
+  { value: 'today', label: 'range.today', hotkey: 'd' },
+  { value: 'yesterday', label: 'range.yesterday', hotkey: 'e' },
+  { value: 'week', label: 'range.week', hotkey: 'w' },
+  { value: 'month', label: 'range.month', hotkey: 'm' },
+  { value: 'year', label: 'range.year', hotkey: 'y' },
+  { value: 'last_7_days', label: 'range.last_7_days', hotkey: '1' },
+  { value: 'last_30_days', label: 'range.last_30_days', hotkey: '2' },
+  { value: 'last_6_months', label: 'range.last_6_months', hotkey: '3' },
+  { value: 'last_12_months', label: 'range.last_12_months', hotkey: '4' },
+  { value: 'any', label: 'range.any', hotkey: 'a' },
 ]
 
-export function intervalLabel(interval: string, from?: string, to?: string): string {
+/** The translated name of a named interval, or the custom range as "from — to". */
+export function intervalLabel(t: Translate, interval: string, from?: string, to?: string): string {
   if (from && to) return `${from} — ${to}`
-  return INTERVAL_OPTIONS.find((o) => o.value === interval)?.label ?? interval
+  const option = INTERVAL_OPTIONS.find((o) => o.value === interval)
+  return option ? t(option.label) : interval
 }
 
 /*
@@ -176,6 +181,25 @@ export function toApiParams(search: URLSearchParams): Record<string, string> {
     if (value) params[key] = value
   }
   return params
+}
+
+/**
+ * Only the range part of the url (interval, or from and to), so a link to another
+ * page keeps the range but none of the filters. Empty when the range comes from the
+ * cookie, which the target page reads the same way.
+ */
+export function rangeQuery(search: URLSearchParams): Record<string, string> {
+  const from = search.get('from')
+  const to = search.get('to')
+  if (from && to) return { from, to }
+  const interval = search.get('interval')
+  return interval ? { interval } : {}
+}
+
+/** The project page, keeping the current range. */
+export function projectPageUrl(project: string, search: URLSearchParams): string {
+  const query = new URLSearchParams(rangeQuery(search)).toString()
+  return `/projects/${encodeURIComponent(project)}${query ? `?${query}` : ''}`
 }
 
 export function currentInterval(search: URLSearchParams): string {

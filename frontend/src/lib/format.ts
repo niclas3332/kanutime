@@ -55,19 +55,23 @@ export function formatCount(value: number): string {
   return value >= 10_000 ? compactNumber.format(value) : value.toLocaleString()
 }
 
-export function formatDate(value: string | Date): string {
+/**
+ * The date helpers take the UI language as `locale`; without it the browser's
+ * locale is used, which can differ from the language chosen in Settings.
+ */
+export function formatDate(value: string | Date, locale?: string): string {
   const date = typeof value === 'string' ? new Date(value) : value
-  return date.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
+  return date.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-export function formatDateShort(value: string | Date): string {
+export function formatDateShort(value: string | Date, locale?: string): string {
   const date = typeof value === 'string' ? new Date(value) : value
-  return date.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })
+  return date.toLocaleDateString(locale, { day: '2-digit', month: 'short' })
 }
 
-export function formatTime(value: string | Date): string {
+export function formatTime(value: string | Date, locale?: string): string {
   const date = typeof value === 'string' ? new Date(value) : value
-  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 }
 
 export function formatWeekday(value: string | Date): string {
@@ -75,7 +79,13 @@ export function formatWeekday(value: string | Date): string {
   return date.toLocaleDateString(undefined, { weekday: 'short' })
 }
 
-const tokenFormat = new Intl.NumberFormat(undefined, {
+/** Name of a weekday by number, 0 = Sunday as in Date.getDay(). */
+export function formatWeekdayName(weekday: number, locale?: string, style: 'short' | 'long' = 'short'): string {
+  // 1 January 2023 was a Sunday.
+  return new Date(Date.UTC(2023, 0, 1 + weekday)).toLocaleDateString(locale, { weekday: style, timeZone: 'UTC' })
+}
+
+const tokenFormat =new Intl.NumberFormat(undefined, {
   notation: 'compact',
   maximumFractionDigits: 2,
 })
