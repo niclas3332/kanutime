@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 
 import { colorFor, OTHER_COLOR } from '@/lib/colors'
 import { fileName } from '@/lib/entities'
-import { formatDuration, formatTime } from '@/lib/format'
+import { formatDurationCompact, formatTime } from '@/lib/format'
 import type { HourlyProject } from '@/api/types'
+import { useLanguage, useT } from '@/i18n'
 import { EmptyState } from '@/components/ui/State'
 
 const HOURS = 24
@@ -34,6 +35,8 @@ type Hovered = {
  * floating tooltip - steadier to read when segments are only a few pixels wide.
  */
 export function DayStrip({ from, projects, truncated, colors }: DayStripProps) {
+  const t = useT()
+  const language = useLanguage()
   const [hovered, setHovered] = useState<Hovered | null>(null)
 
   const start = useMemo(() => new Date(from), [from])
@@ -47,12 +50,10 @@ export function DayStrip({ from, projects, truncated, colors }: DayStripProps) {
   )
 
   if (truncated) {
-    return (
-      <EmptyState message="This range holds too many separate sessions to draw legibly. Pick a shorter range to see the breakdown." />
-    )
+    return <EmptyState message={t('chart.truncated')} />
   }
   if (projects.length === 0) {
-    return <EmptyState message="No activity recorded in the last 24 hours." />
+    return <EmptyState message={t('chart.noActivity24h')} />
   }
 
   const ordered = [...projects].sort(
@@ -74,12 +75,12 @@ export function DayStrip({ from, projects, truncated, colors }: DayStripProps) {
               {hovered.entity ? fileName(hovered.entity) : hovered.project}
             </span>
             <span className="text-fg-subtle">·</span>
-            <span className="text-fg-muted">{formatTime(hovered.start)}</span>
+            <span className="text-fg-muted">{formatTime(hovered.start, language)}</span>
             <span className="text-fg-subtle">·</span>
-            <span className="text-fg-muted">{formatDuration(hovered.seconds)}</span>
+            <span className="text-fg-muted">{formatDurationCompact(hovered.seconds)}</span>
           </>
         ) : (
-          <span className="text-fg-subtle">Hover a segment for details</span>
+          <span className="text-fg-subtle">{t('chart.hoverHint')}</span>
         )}
       </div>
 
@@ -92,7 +93,7 @@ export function DayStrip({ from, projects, truncated, colors }: DayStripProps) {
             <div key={project.project} className="grid grid-cols-[7rem_1fr] items-center gap-3 sm:grid-cols-[10rem_1fr]">
               <div className="min-w-0">
                 <div className="truncate text-xs text-fg">{project.project}</div>
-                <div className="tabular text-[11px] text-fg-subtle">{formatDuration(total)}</div>
+                <div className="tabular text-[11px] text-fg-subtle">{formatDurationCompact(total)}</div>
               </div>
               <div className="relative h-6 overflow-hidden rounded-sm bg-ink-900">
                 {ticks.slice(1, 4).map((tick) => (
@@ -135,7 +136,7 @@ export function DayStrip({ from, projects, truncated, colors }: DayStripProps) {
                         })
                       }
                       title={item.entity || undefined}
-                      aria-label={`${project.project}, ${item.entity ? fileName(item.entity) : 'unknown file'}, ${formatTime(at)}, ${formatDuration(item.seconds)}`}
+                      aria-label={`${project.project}, ${item.entity ? fileName(item.entity) : t('chart.unknownFile')}, ${formatTime(at, language)}, ${formatDurationCompact(item.seconds)}`}
                     />
                   )
                 })}
@@ -155,7 +156,7 @@ export function DayStrip({ from, projects, truncated, colors }: DayStripProps) {
               transform: index === 0 ? 'none' : index === ticks.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)',
             }}
           >
-            {formatTime(tick.at)}
+            {formatTime(tick.at, language)}
           </span>
         ))}
       </div>

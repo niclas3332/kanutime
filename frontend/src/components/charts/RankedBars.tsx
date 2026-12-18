@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
 import { colorFor, OTHER_KEY, sliceTop } from '@/lib/colors'
-import { formatDuration } from '@/lib/format'
+import { formatDurationCompact } from '@/lib/format'
 import type { SummaryItem } from '@/api/types'
+import { useT } from '@/i18n'
 import { EmptyState } from '@/components/ui/State'
 import { Delta } from '@/components/ui/Delta'
 
@@ -41,14 +42,15 @@ export function RankedBars({
   identityColors,
   initialLimit = 8,
   onSelect,
-  emptyMessage = 'Nothing tracked in this range.',
+  emptyMessage,
   formatLabel,
-  formatValue = formatDuration,
+  formatValue = formatDurationCompact,
   previous,
 }: RankedBarsProps) {
+  const t = useT()
   const [expanded, setExpanded] = useState(false)
 
-  if (items.length === 0) return <EmptyState message={emptyMessage} />
+  if (items.length === 0) return <EmptyState message={emptyMessage ?? t('chart.empty')} />
 
   const sorted = [...items].sort((a, b) => b.seconds - a.seconds)
   const grandTotal = sorted.reduce((sum, item) => sum + item.seconds, 0)
@@ -73,7 +75,7 @@ export function RankedBars({
           const width = max > 0 ? Math.min(100, Math.max((item.seconds / max) * 100, 1.5)) : 0
           const color = colorFor(item.key, index, identityColors)
           const isOther = item.key === OTHER_KEY
-          const label = isOther ? `Other (${otherCount})` : (formatLabel?.(item.key) ?? item.key)
+          const label = isOther ? t('chart.other', { n: otherCount }) : (formatLabel?.(item.key) ?? item.key)
           // The tooltip carries the untruncated value whenever it differs.
           const fullLabel = isOther || label === item.key ? undefined : item.key
           const interactive = Boolean(onSelect) && !isOther
@@ -113,7 +115,7 @@ export function RankedBars({
                 <button
                   type="button"
                   onClick={() => onSelect?.(item.key)}
-                  title={fullLabel ? `Filter by ${item.key}` : `Filter by ${label}`}
+                  title={t('chart.filterBy', { value: fullLabel ?? label })}
                   className="block w-full rounded-sm px-2 py-1.5 text-left transition-colors hover:bg-ink-800"
                 >
                   {content}
@@ -132,7 +134,7 @@ export function RankedBars({
           onClick={() => setExpanded((value) => !value)}
           className="mt-3 text-xs text-accent transition-colors hover:text-fg"
         >
-          {expanded ? 'Show top ' + initialLimit : `Show all ${sorted.length}`}
+          {expanded ? t('chart.showTop', { n: initialLimit }) : t('chart.showAll', { n: sorted.length })}
         </button>
       )}
     </div>

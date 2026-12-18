@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode } from 'react'
 
-import { colorFor, MAX_SERIES, OTHER_COLOR, OTHER_KEY } from '@/lib/colors'
+import { colorFor, MAX_SERIES, OTHER_COLOR } from '@/lib/colors'
 import type { SummaryItem } from '@/api/types'
+import { useT } from '@/i18n'
 
 /**
  * One colour per project for the whole page, by rank in the selected range: the
@@ -22,10 +23,11 @@ export function colorOf(colors: Map<string, string>, project: string): string {
  * "Other" colour, so they get one shared entry instead of several identical swatches.
  */
 export function ProjectLegend({ colors, only }: { colors: Map<string, string>; only?: Set<string> }) {
+  const t = useT()
   const shown = [...colors.entries()].filter(([name]) => !only || only.has(name))
   const coloured = shown.filter(([, color]) => color !== OTHER_COLOR).slice(0, MAX_SERIES)
   const others = shown.length - coloured.length
-  const entries: [string, string][] = others > 0 ? [...coloured, [`${OTHER_KEY} (${others})`, OTHER_COLOR]] : coloured
+  const entries: [string, string][] = others > 0 ? [...coloured, [t('chart.other', { n: others }), OTHER_COLOR]] : coloured
   if (entries.length < 2) return null
   return (
     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">

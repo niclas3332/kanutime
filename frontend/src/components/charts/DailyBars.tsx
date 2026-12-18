@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 
 import { colorFor, OTHER_COLOR } from '@/lib/colors'
-import { formatDateShort, formatDuration, formatDurationCompact } from '@/lib/format'
+import { formatDateShort, formatDurationCompact } from '@/lib/format'
 import type { TimelineItem } from '@/api/types'
+import { useLanguage, useT } from '@/i18n'
 
 const PLOT_HEIGHT_REM = 11
 
@@ -31,6 +32,8 @@ function axisTicks(maxSeconds: number): { seconds: number; label: string }[] {
  * with a label - which matters more here than the extra polish a chart library adds.
  */
 export function DailyBars({ items, colors }: { items: TimelineItem[]; colors?: Map<string, string> }) {
+  const t = useT()
+  const language = useLanguage()
   const [hovered, setHovered] = useState<{ date: string; project: string; seconds: number } | null>(
     null,
   )
@@ -62,6 +65,11 @@ export function DailyBars({ items, colors }: { items: TimelineItem[]; colors?: M
     return { days, scaleMax, ticks, projectColor }
   }, [items, colors])
 
+  // Long ranges get narrow gaps and fewer date labels: at most about seven labels, so
+  // they stay apart on a phone screen too.
+  const columnGap = days.length > 14 ? 'gap-[3px]' : 'gap-2'
+  const labelEvery = days.length <= 8 ? 1 : Math.ceil(days.length / 7)
+
   return (
     <div>
       <div className="tabular mb-3 h-5 text-xs" aria-live="polite" role="status">
@@ -69,12 +77,12 @@ export function DailyBars({ items, colors }: { items: TimelineItem[]; colors?: M
           <>
             <span className="text-fg">{hovered.project}</span>
             <span className="px-1.5 text-fg-subtle">·</span>
-            <span className="text-fg-muted">{formatDateShort(hovered.date)}</span>
+            <span className="text-fg-muted">{formatDateShort(hovered.date, language)}</span>
             <span className="px-1.5 text-fg-subtle">·</span>
-            <span className="text-fg-muted">{formatDuration(hovered.seconds)}</span>
+            <span className="text-fg-muted">{formatDurationCompact(hovered.seconds)}</span>
           </>
         ) : (
-          <span className="text-fg-subtle">Hover a segment for details</span>
+          <span className="text-fg-subtle">{t('chart.hoverHint')}</span>
         )}
       </div>
 
@@ -107,15 +115,16 @@ export function DailyBars({ items, colors }: { items: TimelineItem[]; colors?: M
           ))}
 
           <div
-            className="absolute inset-0 flex items-end justify-center gap-2 overflow-x-auto"
+            className={`absolute inset-0 flex items-end justify-center ${columnGap}`}
             onMouseLeave={() => setHovered(null)}
           >
             {days.map((day) => (
               // 2px between stacked segments so adjacent projects stay separable, and
-              // a width cap so a short range does not turn into slabs of colour.
+              // a width cap so a short range does not turn into slabs of colour. No
+              // minimum width: a month must fit a phone screen without scrolling.
               <div
                 key={day.date}
-                className="flex h-full min-w-6 max-w-20 flex-1 flex-col justify-end gap-[2px]"
+                className="flex h-full min-w-0 max-w-20 flex-1 flex-col justify-end gap-[2px]"
               >
                 {day.projects.map((project) => {
                   const height = (project.seconds / scaleMax) * 100
@@ -136,7 +145,7 @@ export function DailyBars({ items, colors }: { items: TimelineItem[]; colors?: M
                       onFocus={() =>
                         setHovered({ date: day.date, project: project.name, seconds: project.seconds })
                       }
-                      aria-label={`${project.name}, ${formatDateShort(day.date)}, ${formatDuration(project.seconds)}`}
+                      aria-label={`${project.name}, ${formatDateShort(day.date, language)}, ${formatDurationCompact(project.seconds)}`}
                     />
                   )
                 })}
@@ -146,12 +155,13 @@ export function DailyBars({ items, colors }: { items: TimelineItem[]; colors?: M
         </div>
       </div>
 
-      <div className="tabular mt-1 flex gap-2 pl-14 text-[10px] text-fg-subtle">
-        <div className="flex flex-1 justify-center gap-2">
+      <div className="tabular mt-1 flex gap-2 overflow-hidden pl-14 text-[10px] text-fg-subtle">
+        <div className={`flex min-w-0 flex-1 justify-center ${columnGap}`}>
           {days.map((day, index) => (
-            <div key={day.date} className="min-w-6 max-w-20 flex-1 text-center">
-              {/* Label every other day once the range gets long enough to crowd. */}
-              {days.length <= 10 || index % 2 === 0 ? formatDateShort(day.date) : ''}
+            // The label may run wider than its column; the columns between two labels
+            // are empty, so it overflows into them.
+            <div key={day.date} className="flex min-w-0 max-w-20 flex-1 justify-center whitespace-nowrap">
+              {index % labelEvery === 0 ? formatDateShort(day.date, language) : ''}
             </div>
           ))}
         </div>

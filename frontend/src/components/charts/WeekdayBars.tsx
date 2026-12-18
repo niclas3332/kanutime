@@ -1,7 +1,6 @@
-import { formatDuration, formatDurationCompact } from '@/lib/format'
+import { formatDurationCompact, formatWeekdayName } from '@/lib/format'
 import type { WeekdayStat } from '@/api/types'
-
-const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+import { useLanguage, useT } from '@/i18n'
 
 /**
  * Average time per weekday.
@@ -11,9 +10,11 @@ const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday',
  * Sunday", a different and much larger number.
  */
 export function WeekdayBars({ weekdays }: { weekdays: WeekdayStat[] }) {
+  const t = useT()
+  const language = useLanguage()
   const max = weekdays.reduce((widest, day) => Math.max(widest, day.average_seconds), 0)
   if (max <= 0) {
-    return <p className="text-sm text-fg-muted">Nothing recorded in this range.</p>
+    return <p className="text-sm text-fg-muted">{t('chart.empty')}</p>
   }
 
   // Monday first: a week that starts on Sunday reads oddly next to a work pattern.
@@ -26,7 +27,7 @@ export function WeekdayBars({ weekdays }: { weekdays: WeekdayStat[] }) {
     <ul className="space-y-2">
       {ordered.map((day) => (
         <li key={day.weekday} className="grid grid-cols-[4.5rem_1fr_4rem] items-center gap-3">
-          <span className="text-xs text-fg-muted">{NAMES[day.weekday].slice(0, 3)}</span>
+          <span className="text-xs text-fg-muted">{formatWeekdayName(day.weekday, language)}</span>
           <span className="h-2 w-full overflow-hidden rounded-full bg-ink-800">
             <span
               className="block h-full rounded-full"
@@ -39,7 +40,11 @@ export function WeekdayBars({ weekdays }: { weekdays: WeekdayStat[] }) {
           </span>
           <span
             className="tabular text-right text-xs text-fg-muted"
-            title={`${formatDuration(day.average_seconds)} on an average ${NAMES[day.weekday]}, over ${day.days} of them`}
+            title={t('chart.weekdayTitle', {
+              time: formatDurationCompact(day.average_seconds),
+              weekday: formatWeekdayName(day.weekday, language, 'long'),
+              n: day.days,
+            })}
           >
             {formatDurationCompact(day.average_seconds)}
           </span>

@@ -90,6 +90,10 @@ type insightsResponse struct {
 	LanguageColors map[string]string `json:"language_colors"`
 	EditorColors   map[string]string `json:"editor_colors"`
 	OSColors       map[string]string `json:"os_colors"`
+
+	// Previous is the period before the range, the default for "compare two periods";
+	// null for all time. Wrapped does not set it.
+	Previous *rangeDTO `json:"previous"`
 }
 
 func (h *InsightsHandler) GetInsights(w http.ResponseWriter, r *http.Request) {
@@ -110,6 +114,7 @@ func (h *InsightsHandler) GetInsights(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, http.StatusInternalServerError, "failed to load insights")
 		return
 	}
+	response.Previous = previousRangeFor(r.URL.Query().Get("interval"), params.From, params.To)
 
 	helpers.RespondJSON(w, r, http.StatusOK, response)
 }

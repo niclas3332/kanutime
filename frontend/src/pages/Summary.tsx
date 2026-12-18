@@ -206,7 +206,7 @@ export function SummaryPage() {
       <FilterBar filters={summaryQuery.data?.available_filters} />
 
       {projectFilter && summary && bootstrap && (
-        <ProjectHeader project={projectFilter} userId={bootstrap.user.id} seconds={total} />
+        <ProjectHeader project={projectFilter} userId={bootstrap.user.id} seconds={total} link="page" />
       )}
 
       {summaryQuery.isPending || !summary ? (

@@ -15,6 +15,7 @@ import type {
   Paged,
   ProjectItem,
   SessionsResponse,
+  SeriesResponse,
   SummaryResponse,
   TimelineResponse,
   WrappedResponse,
@@ -66,6 +67,17 @@ export function useBlocks(params: Record<string, string>, enabled = true) {
     queryFn: async ({ signal }) => {
       const data = await request<BlocksResponse>('/summary/blocks', { params, signal })
       return { ...data, blocks: data.blocks ?? [] }
+    },
+  })
+}
+
+export function useSeries(params: Record<string, string>, enabled = true) {
+  return useQuery({
+    queryKey: ['series', params],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const data = await request<SeriesResponse>('/summary/series', { params, signal })
+      return { ...data, buckets: data.buckets ?? [], projects: data.projects ?? [] }
     },
   })
 }

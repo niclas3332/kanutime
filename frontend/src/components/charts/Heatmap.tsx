@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 
-import { formatDate, formatDuration } from '@/lib/format'
+import { formatDate, formatDurationCompact, formatWeekdayName } from '@/lib/format'
 import type { DayTotal } from '@/api/types'
+import { useLanguage, useT } from '@/i18n'
 
 export const LEVELS = 4
-const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', '']
+/** Rows run Sunday to Saturday; only Monday, Wednesday and Friday are labelled. */
+const LABELLED_WEEKDAYS = new Set([1, 3, 5])
 
 /** Below this a cell is too small to hover or read, so the grid scrolls instead. */
 const MIN_CELL_PX = 8
@@ -51,6 +53,8 @@ export function levelsFor(values: number[]): (value: number) => number {
  * title - the reason the dashboard's server-rendered chart is inlined too.
  */
 export function Heatmap({ days }: { days: DayTotal[] }) {
+  const t = useT()
+  const language = useLanguage()
   const [hovered, setHovered] = useState<DayTotal | null>(null)
 
   const { weeks, level } = useMemo(() => {
@@ -77,12 +81,12 @@ export function Heatmap({ days }: { days: DayTotal[] }) {
       <div className="tabular mb-2 h-5 text-xs" aria-live="polite" role="status">
         {hovered ? (
           <>
-            <span className="text-fg">{formatDuration(hovered.seconds)}</span>
+            <span className="text-fg">{formatDurationCompact(hovered.seconds)}</span>
             <span className="px-1.5 text-fg-subtle">·</span>
-            <span className="text-fg-muted">{formatDate(hovered.date)}</span>
+            <span className="text-fg-muted">{formatDate(hovered.date, language)}</span>
           </>
         ) : (
-          <span className="text-fg-subtle">Hover a day for details</span>
+          <span className="text-fg-subtle">{t('chart.hoverDay')}</span>
         )}
       </div>
 
@@ -101,9 +105,9 @@ export function Heatmap({ days }: { days: DayTotal[] }) {
       <div className="overflow-x-auto pb-1">
         <div className="flex gap-2" style={{ minWidth: `${gridWidth(weeks.length, MIN_CELL_PX)}px` }}>
           <div className="grid shrink-0 grid-rows-7 gap-[3px] pt-px" aria-hidden="true">
-            {WEEKDAY_LABELS.map((label, index) => (
-              <span key={index} className="text-[10px] leading-none text-fg-subtle">
-                {label}
+            {Array.from({ length: 7 }, (_, weekday) => (
+              <span key={weekday} className="text-[10px] leading-none text-fg-subtle">
+                {LABELLED_WEEKDAYS.has(weekday) ? formatWeekdayName(weekday, language) : ''}
               </span>
             ))}
           </div>
@@ -128,7 +132,12 @@ export function Heatmap({ days }: { days: DayTotal[] }) {
                         : 'transparent',
                     }}
                     title={
-                      day ? `${formatDuration(day.seconds)} on ${formatDate(day.date)}` : undefined
+                      day
+                        ? t('chart.dayTitle', {
+                            time: formatDurationCompact(day.seconds),
+                            date: formatDate(day.date, language),
+                          })
+                        : undefined
                     }
                     onMouseEnter={() => day && setHovered(day)}
                   />
@@ -140,7 +149,7 @@ export function Heatmap({ days }: { days: DayTotal[] }) {
       </div>
 
       <div className="mt-2 flex items-center gap-1.5 text-[10px] text-fg-subtle">
-        <span>Less</span>
+        <span>{t('chart.less')}</span>
         {Array.from({ length: LEVELS + 1 }, (_, index) => (
           <span
             key={index}
@@ -150,8 +159,8 @@ export function Heatmap({ days }: { days: DayTotal[] }) {
             }}
           />
         ))}
-        <span>More</span>
-        <span className="ml-2">quartiles of the days you worked</span>
+        <span>{t('chart.more')}</span>
+        <span className="ml-2">{t('chart.quartiles')}</span>
       </div>
     </div>
   )

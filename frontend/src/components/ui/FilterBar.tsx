@@ -1,30 +1,23 @@
 import { useSearchParams } from 'react-router'
 
 import type { AvailableFilters } from '@/api/types'
+import { useT, type MessageKey } from '@/i18n'
 import { activeFilters, type FilterKey } from '@/lib/interval'
 
 /** Only the dimensions the api can offer a value list for get a dropdown. */
-const SELECTABLE: { key: FilterKey; label: string; source: keyof AvailableFilters }[] = [
-  { key: 'project', label: 'Project', source: 'projects' },
-  { key: 'language', label: 'Language', source: 'languages' },
-  { key: 'machine', label: 'Machine', source: 'machines' },
-  { key: 'label', label: 'Label', source: 'labels' },
-  { key: 'category', label: 'Category', source: 'categories' },
+const SELECTABLE: { key: FilterKey; source: keyof AvailableFilters }[] = [
+  { key: 'project', source: 'projects' },
+  { key: 'language', source: 'languages' },
+  { key: 'machine', source: 'machines' },
+  { key: 'label', source: 'labels' },
+  { key: 'category', source: 'categories' },
 ]
 
-const LABELS: Record<FilterKey, string> = {
-  project: 'Project',
-  language: 'Language',
-  editor: 'Editor',
-  machine: 'Machine',
-  operating_system: 'OS',
-  label: 'Label',
-  category: 'Category',
-  branch: 'Branch',
-  entity: 'File',
-}
+/** The filter key names its message: `filters.project`, `filters.operating_system`, … */
+const labelKey = (key: FilterKey) => `filters.${key}` as MessageKey
 
 export function FilterBar({ filters }: { filters?: AvailableFilters }) {
+  const t = useT()
   const [search, setSearch] = useSearchParams()
   const active = activeFilters(search)
 
@@ -43,9 +36,10 @@ export function FilterBar({ filters }: { filters?: AvailableFilters }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {SELECTABLE.map(({ key, label, source }) => {
+      {SELECTABLE.map(({ key, source }) => {
         const options = filters?.[source] ?? []
         const value = search.get(key) ?? ''
+        const label = t(labelKey(key))
         return (
           <label key={key} className="flex items-center gap-1.5">
             <span className="sr-only">{label}</span>
@@ -59,7 +53,7 @@ export function FilterBar({ filters }: { filters?: AvailableFilters }) {
               disabled={options.length === 0}
               className="w-40 truncate rounded border border-ink-700 bg-ink-850 px-2 py-1.5 text-xs text-fg transition-colors hover:border-ink-600 disabled:opacity-40"
             >
-              <option value="">{label}: all</option>
+              <option value="">{t('filters.all', { label })}</option>
               {options.map((option) => (
                 <option key={option} value={option}>
                   {option}
@@ -79,9 +73,9 @@ export function FilterBar({ filters }: { filters?: AvailableFilters }) {
             type="button"
             onClick={() => setFilter(key, '')}
             className="flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-2.5 py-1 text-xs text-fg transition-colors hover:border-accent"
-            title={`Remove ${LABELS[key]} filter`}
+            title={t('filters.remove', { label: t(labelKey(key)) })}
           >
-            <span className="text-fg-muted">{LABELS[key]}:</span>
+            <span className="text-fg-muted">{t(labelKey(key))}:</span>
             <span className="max-w-40 truncate">{value}</span>
             <span aria-hidden="true" className="text-fg-subtle">
               ×
@@ -95,7 +89,7 @@ export function FilterBar({ filters }: { filters?: AvailableFilters }) {
           onClick={clearAll}
           className="text-xs text-fg-subtle transition-colors hover:text-fg"
         >
-          Clear filters
+          {t('filters.clear')}
         </button>
       )}
     </div>
