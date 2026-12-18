@@ -1,0 +1,36 @@
+[
+  {
+    "sha": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "node_id": "C_kwDOAAAD6doAKGMzYzM",
+    "commit": {
+      "author": { "name": "Octo Kanu", "email": "octo@example.org", "date": "2026-12-03T15:30:00Z" },
+      "committer": { "name": "Octo Kanu", "email": "octo@example.org", "date": "2026-12-04T08:00:00Z" },
+      "message": "feat: goals page\n\nLonger description of the change.",
+      "tree": { "sha": "t3", "url": "https://api.github.com/repos/octo-kanu/kanutime/git/trees/t3" },
+      "comment_count": 0,
+      "verification": { "verified": false, "reason": "unsigned", "signature": null, "payload": null }
+    },
+    "url": "https://api.github.com/repos/octo-kanu/kanutime/commits/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "html_url": "https://github.com/octo-kanu/kanutime/commit/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "author": { "login": "octo-kanu", "id": 4242, "type": "User" },
+    "committer": { "login": "octo-kanu", "id": 4242, "type": "User" },
+    "parents": [ { "sha": "m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2" } ]
+  },
+  {
+    "sha": "m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2",
+    "node_id": "C_kwDOAAAD6doAKG0ybTI",
+    "commit": {
+      "author": { "name": "Octo Kanu", "email": "octo@example.org", "date": "2026-12-03T12:00:00Z" },
+      "committer": { "name": "GitHub", "email": "noreply@github.com", "date": "2026-12-03T12:00:00Z" },
+      "message": "Merge pull request #7 from octo-kanu/feat/dashboard",
+      "tree": { "sha": "t2", "url": "https://api.github.com/repos/octo-kanu/kanutime/git/trees/t2" },
+      "comment_count": 0,
+      "verification": { "verified": true, "reason": "valid", "signature": null, "payload": null }
+    },
+    "url": "https://api.github.com/repos/octo-kanu/kanutime/commits/m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2",
+    "html_url": "https://github.com/octo-kanu/kanutime/commit/m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2",
+    "author": { "login": "octo-kanu", "id": 4242, "type": "User" },
+    "committer": { "login": "web-flow", "id": 19864447, "type": "User" },
+    "parents": [ { "sha": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2" }, { "sha": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1" } ]
+  }
+]

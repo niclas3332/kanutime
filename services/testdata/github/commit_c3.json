@@ -1,0 +1,15 @@
+{
+  "sha": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+  "commit": {
+    "author": { "name": "Octo Kanu", "email": "octo@example.org", "date": "2026-12-03T15:30:00Z" },
+    "committer": { "name": "Octo Kanu", "email": "octo@example.org", "date": "2026-12-04T08:00:00Z" },
+    "message": "feat: goals page\n\nLonger description of the change."
+  },
+  "author": { "login": "octo-kanu", "id": 4242 },
+  "parents": [ { "sha": "m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2m2" } ],
+  "stats": { "total": 160, "additions": 140, "deletions": 20 },
+  "files": [
+    { "filename": "frontend/src/pages/Goals.tsx", "status": "added", "additions": 120, "deletions": 0, "changes": 120 },
+    { "filename": "models/goal.go", "status": "modified", "additions": 20, "deletions": 20, "changes": 40 }
+  ]
+}

@@ -231,3 +231,19 @@ type IWebAuthnService interface {
 	DeleteCredential(*models.WebAuthnCredential) error
 	UpdateCredential(*webauthn.Credential) error
 }
+
+type IGitHubService interface {
+	Schedule()
+	KeyStatus() string
+	GetConnection(string) (*models.GitHubConnection, error)
+	Connect(string, string) (*models.GitHubConnection, error)
+	Disconnect(string) error
+	ListAvailableRepos(string) ([]*models.GitHubRemoteRepo, error)
+	GetRepos(string) ([]*models.GitHubRepo, error)
+	SetRepos(string, []models.GitHubRepoSelection) ([]*models.GitHubRepo, error)
+	RequestSync(string)
+	SyncUser(string) error
+	GetCommitsWithin(string, time.Time, time.Time) ([]*models.GitHubCommit, error)
+	GetLatestCommitBefore(uint, time.Time) (*models.GitHubCommit, error)
+	GetPullRequestsWithin(string, time.Time, time.Time) ([]*models.GitHubPullRequest, error)
+}

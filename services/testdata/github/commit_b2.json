@@ -1,0 +1,14 @@
+{
+  "sha": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+  "commit": {
+    "author": { "name": "Octo Kanu", "email": "octo@example.org", "date": "2026-12-02T10:00:00Z" },
+    "committer": { "name": "Octo Kanu", "email": "octo@example.org", "date": "2026-12-02T10:00:00Z" },
+    "message": "fix: activity chart crash"
+  },
+  "author": { "login": "octo-kanu", "id": 4242 },
+  "parents": [ { "sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0" } ],
+  "stats": { "total": 12, "additions": 9, "deletions": 3 },
+  "files": [
+    { "filename": "services/activity.go", "status": "modified", "additions": 9, "deletions": 3, "changes": 12 }
+  ]
+}

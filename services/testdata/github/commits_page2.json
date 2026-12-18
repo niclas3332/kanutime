@@ -1,0 +1,19 @@
+[
+  {
+    "sha": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "node_id": "C_kwDOAAAD6doAKGIyYjI",
+    "commit": {
+      "author": { "name": "Octo Kanu", "email": "octo@example.org", "date": "2026-12-02T10:00:00Z" },
+      "committer": { "name": "Octo Kanu", "email": "octo@example.org", "date": "2026-12-02T10:00:00Z" },
+      "message": "fix: activity chart crash",
+      "tree": { "sha": "t1", "url": "https://api.github.com/repos/octo-kanu/kanutime/git/trees/t1" },
+      "comment_count": 0,
+      "verification": { "verified": false, "reason": "unsigned", "signature": null, "payload": null }
+    },
+    "url": "https://api.github.com/repos/octo-kanu/kanutime/commits/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "html_url": "https://github.com/octo-kanu/kanutime/commit/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+    "author": { "login": "octo-kanu", "id": 4242, "type": "User" },
+    "committer": { "login": "octo-kanu", "id": 4242, "type": "User" },
+    "parents": [ { "sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0" } ]
+  }
+]
