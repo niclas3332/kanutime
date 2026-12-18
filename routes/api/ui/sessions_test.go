@@ -193,6 +193,49 @@ func TestSessions_HidesZeroLengthSessions(t *testing.T) {
 	assert.Equal(t, 1, resp.PromptsOutside)
 }
 
+// A file filter needs durations split per file: stored durations keep only the most
+// prominent file of each stretch. The handler asks the duration service with the file
+// filter, which computes them live (see DurationService.Get), and still checks it.
+func TestSessions_FiltersByFile(t *testing.T) {
+	user := testUser()
+	at := func(hour, minute int) models.CustomTime {
+		return models.CustomTime(time.Date(2026, 12, 1, hour, minute, 0, 0, time.UTC))
+	}
+	durationMock := new(mocks.DurationServiceMock)
+	hasFileFilter := mock.MatchedBy(func(f *models.Filters) bool {
+		return f != nil && f.Entity.MatchAny("/src/main.go") && !f.Project.Exists()
+	})
+	durationMock.On("Get", mock.Anything, mock.Anything, user, hasFileFilter, (*time.Duration)(nil), false).Return(models.Durations{
+		{Time: at(9, 0), Duration: 30 * time.Minute, Project: "kanu", Language: "Go", Entity: "/src/main.go"},
+		{Time: at(9, 30), Duration: 10 * time.Minute, Project: "kanu", Language: "Go", Entity: "/src/other.go"}, // the service filters too; the handler must not rely on it
+		{Time: at(14, 0), Duration: 20 * time.Minute, Project: "kanu", Language: "Go", Entity: "/src/main.go"},
+	}, nil)
+	aliasMock := new(mocks.AliasServiceMock)
+	for _, value := range []string{"kanu", "Go"} {
+		aliasMock.On("GetAliasOrDefault", user.ID, mock.Anything, value).Return(value, nil)
+	}
+	heartbeatMock := new(mocks.HeartbeatServiceMock)
+	heartbeatMock.On("GetAIActivityWithin", mock.Anything, mock.Anything, user).Return([]*models.Heartbeat{
+		{Time: at(9, 5), Project: "kanu", Entity: "/src/main.go", Category: models.AICategory, AILineChanges: 5},
+		{Time: at(9, 6), Project: "kanu", Entity: "/src/other.go", Category: models.AICategory, AILineChanges: 7},
+	}, nil)
+	sut := NewSessionsHandler(durationMock, aliasMock, heartbeatMock, nil)
+
+	rec := httptest.NewRecorder()
+	sut.Get(rec, newRequest("/api/ui/sessions?from=2026-12-01&to=2026-12-02&project=kanu&entity=/src/main.go", user))
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	resp := decode[sessionsResponse](t, rec)
+	assert.Equal(t, 2, resp.TotalSessions)
+	assert.InDelta(t, (50 * time.Minute).Seconds(), resp.TotalSeconds, 0.001)
+	aiLines := 0
+	for _, item := range resp.Items {
+		aiLines += item.AILinesAdded
+	}
+	assert.Equal(t, 5, aiLines, "only the AI lines of the filtered file")
+	durationMock.AssertExpectations(t)
+}
+
 func TestSessions_RejectsAnInvalidRange(t *testing.T) {
 	user := testUser()
 	sut := NewSessionsHandler(nil, nil, nil, nil)

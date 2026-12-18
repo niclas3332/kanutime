@@ -190,6 +190,20 @@ func TestMatchesFilters(t *testing.T) {
 	assert.True(t, MatchesFilters(unknown, models.NewFiltersWith(models.SummaryProject, models.UnknownSummaryKey), alias, labels))
 }
 
+// The entity query parameter is a file filter; "-" matches durations without a file,
+// the same as models.Filters.MatchDuration.
+func TestMatchesFilters_ChecksTheFile(t *testing.T) {
+	main := &models.Duration{Project: "kanu", Entity: "/src/main.go", Branch: "main"}
+	none := &models.Duration{Project: "kanu"}
+
+	assert.True(t, MatchesFilters(main, models.NewFiltersWith(models.SummaryEntity, "/src/main.go"), identityAlias, nil))
+	assert.False(t, MatchesFilters(main, models.NewFiltersWith(models.SummaryEntity, "/src/other.go"), identityAlias, nil))
+	assert.False(t, MatchesFilters(none, models.NewFiltersWith(models.SummaryEntity, "/src/main.go"), identityAlias, nil))
+	assert.True(t, MatchesFilters(none, models.NewFiltersWith(models.SummaryEntity, "-"), identityAlias, nil))
+	assert.False(t, MatchesFilters(main, models.NewFiltersWith(models.SummaryEntity, "-"), identityAlias, nil))
+	assert.False(t, MatchesFilters(main, models.NewFiltersWith(models.SummaryEntity, "/src/main.go").With(models.SummaryBranch, "dev"), identityAlias, nil))
+}
+
 func TestMergeSessions_HidesZeroLengthSessions(t *testing.T) {
 	at := sessionTestTime
 	durations := models.Durations{

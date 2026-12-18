@@ -245,7 +245,8 @@ func MatchesFilters(d *models.Duration, filters *models.Filters, resolve models.
 		!matches(filters.OS, models.SummaryOS, d.OperatingSystem, true) ||
 		!matches(filters.Machine, models.SummaryMachine, d.Machine, true) ||
 		!matches(filters.Category, models.SummaryCategory, d.Category, false) ||
-		!matches(filters.Branch, models.SummaryBranch, d.Branch, false) {
+		!matches(filters.Branch, models.SummaryBranch, d.Branch, false) ||
+		!matches(filters.Entity, models.SummaryEntity, d.Entity, false) {
 		return false
 	}
 

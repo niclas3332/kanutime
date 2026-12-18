@@ -133,7 +133,15 @@ func (h *SessionsHandler) Get(w http.ResponseWriter, r *http.Request) {
 		page.PageSize = sessionsDefaultPageSize
 	}
 
-	durations, err := h.durationSrvc.Get(params.From, params.To, user, nil, nil, false)
+	// A file filter is the exception: it needs durations split per file, which only the
+	// live path computes (stored ones keep one file per stretch). File names have no
+	// aliases, so filtering by them in the service loses nothing.
+	var loadFilters *models.Filters
+	if params.Filters != nil && params.Filters.Entity.Exists() {
+		loadFilters = models.NewFilterWithMultiple(models.SummaryEntity, params.Filters.Entity)
+	}
+
+	durations, err := h.durationSrvc.Get(params.From, params.To, user, loadFilters, nil, false)
 	if err != nil {
 		conf.Log().Request(r).Error("failed to load durations for sessions", "error", err)
 		respondError(w, r, http.StatusInternalServerError, "failed to load sessions")
@@ -182,6 +190,7 @@ func (h *SessionsHandler) Get(w http.ResponseWriter, r *http.Request) {
 			Machine:         heartbeat.Machine,
 			Category:        heartbeat.Category,
 			Branch:          heartbeat.Branch,
+			Entity:          heartbeat.Entity,
 		}
 		if su.MatchesFilters(asDuration, params.Filters, resolve, labels) {
 			filteredActivity = append(filteredActivity, heartbeat)
