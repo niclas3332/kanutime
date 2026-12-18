@@ -58,7 +58,7 @@ func serve(router chi.Router, req *http.Request) *httptest.ResponseRecorder {
 
 func authenticatedRequest(t *testing.T, path string) *http.Request {
 	t.Helper()
-	cookie, err := routeutils.CreateAuthCookie(user1.ID)
+	cookie, err := routeutils.CreateAuthCookie(user1.ID, user1.Password)
 	require.NoError(t, err)
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	req.AddCookie(cookie)

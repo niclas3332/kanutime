@@ -10,4 +10,10 @@
             {{ msg .Lang .Messages.Success }}
         </div>
     </div>
+{{ else if .Warning }}
+    <div class="flex justify-center w-full">
+        <div role="status" class="p-4 font-semibold text-foreground text-sm bg-card border border-accent rounded-2xl mt-16 grow max-w-lg">
+            {{ t .Lang "Warning" }}: {{ msg .Lang .Messages.Warning }}
+        </div>
+    </div>
 {{ end }}

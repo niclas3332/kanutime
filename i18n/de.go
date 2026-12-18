@@ -8,6 +8,7 @@ var de = map[string]string{
 	"{name} keeps track of the time you spend coding: projects, languages, editors and AI agents.":                                                        "{name} erfasst die Zeit, die du mit Programmieren verbringst: Projekte, Sprachen, Editoren und KI-Agenten.",
 	"{name} keeps track of the time you spend coding: projects, languages, editors and AI agents. Self-hosted and WakaTime-compatible, a fork of wakapi.": "{name} erfasst die Zeit, die du mit Programmieren verbringst: Projekte, Sprachen, Editoren und KI-Agenten. Selbst gehostet und WakaTime-kompatibel, ein Fork von wakapi.",
 	"Error":                           "Fehler",
+	"Warning":                         "Warnung",
 	"Language":                        "Sprache",
 	"Source code on GitHub":           "Quellcode auf GitHub",
 	"Imprint, Cookies & Data Privacy": "Impressum, Cookies & Datenschutz",

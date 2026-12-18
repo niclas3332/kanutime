@@ -1,7 +1,6 @@
 package imports
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,14 +32,14 @@ const (
 )
 
 type WakatimeHeartbeatsImporter struct {
-	apiKey     string
+	authHeader string
 	httpClient *http.Client
 	queue      *artifex.Dispatcher
 }
 
-func NewWakatimeHeartbeatImporter(apiKey string) *WakatimeHeartbeatsImporter {
+func NewWakatimeHeartbeatImporter(authHeader string) *WakatimeHeartbeatsImporter {
 	return &WakatimeHeartbeatsImporter{
-		apiKey: apiKey,
+		authHeader: authHeader,
 		httpClient: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			return routeutils.ValidateWakatimeUrl(req.URL.String())
 		}},
@@ -70,7 +69,7 @@ func (w *WakatimeHeartbeatsImporter) Import(user *models.User, minFrom time.Time
 		}
 
 		userAgents := map[string]*wakatime.UserAgentEntry{}
-		if data, err := fetchUserAgents(baseUrl, w.apiKey); err == nil {
+		if data, err := fetchUserAgents(baseUrl, w.authHeader); err == nil {
 			userAgents = data
 		} else if strings.Contains(baseUrl, "wakatime.com") {
 			// when importing from wakatime, resolving user agents is mandatorily required
@@ -79,7 +78,7 @@ func (w *WakatimeHeartbeatsImporter) Import(user *models.User, minFrom time.Time
 		}
 
 		machinesNames := map[string]*wakatime.MachineEntry{}
-		if data, err := fetchMachineNames(baseUrl, w.apiKey); err == nil {
+		if data, err := fetchMachineNames(baseUrl, w.authHeader); err == nil {
 			machinesNames = data
 		} else if strings.Contains(baseUrl, "wakatime.com") {
 			// when importing from wakatime, resolving machine names is mandatorily required
@@ -158,6 +157,8 @@ func (w *WakatimeHeartbeatsImporter) fetchHeartbeats(day string, baseUrl string)
 		return empty, err
 	} else if res.StatusCode == 402 {
 		return empty, nil // date outside free plan range -> return empty data, but do not throw error
+	} else if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
+		return empty, ErrWakatimeAuth
 	} else if res.StatusCode >= 400 {
 		return empty, errors.New(fmt.Sprintf("got status %d from wakatime api", res.StatusCode))
 	}
@@ -185,6 +186,11 @@ func (w *WakatimeHeartbeatsImporter) fetchRange(baseUrl string) (time.Time, time
 	if err != nil {
 		return notime, notime, err
 	}
+	defer res.Body.Close()
+
+	if _, err := raiseForStatus(res, nil); err != nil {
+		return notime, notime, err
+	}
 
 	// see https://github.com/muety/wakapi/issues/370
 	allTimeData, err := utils.ParseJsonDropKeys[wakatime.AllTimeViewModel](res.Body, "text")
@@ -206,7 +212,7 @@ func (w *WakatimeHeartbeatsImporter) fetchRange(baseUrl string) (time.Time, time
 }
 
 func (w *WakatimeHeartbeatsImporter) withHeaders(req *http.Request) *http.Request {
-	req.Header.Set("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(w.apiKey))))
+	req.Header.Set("Authorization", w.authHeader)
 	return req
 }
 

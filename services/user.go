@@ -74,8 +74,15 @@ func NewUserService(keyValueService IKeyValueService, mailService IMailService, 
 
 			slog.Warn("resetting wakatime api key for user due to too many failures", "userID", user.ID, "failureCount", n)
 
-			if _, err := srv.SetWakatimeApiCredentials(user, "", ""); err != nil {
-				config.Log().Error("failed to set wakatime api key for user", "userID", user.ID)
+			// reset the user's active connection (api key takes precedence, see models.User.WakaTimeAuthHeader)
+			if user.WakatimeApiKey != "" {
+				if _, err := srv.SetWakatimeApiCredentials(user, "", ""); err != nil {
+					config.Log().Error("failed to set wakatime api key for user", "userID", user.ID)
+				}
+			} else if user.WakatimeAccessToken != "" {
+				if _, err := srv.SetWakatimeOAuthCredentials(user, "", ""); err != nil {
+					config.Log().Error("failed to clear wakatime oauth credentials for user", "userID", user.ID)
+				}
 			}
 
 			if user.Email != "" {
@@ -375,6 +382,28 @@ func (srv *UserService) SetWakatimeApiCredentials(user *models.User, apiKey stri
 
 	if apiUrl != user.WakatimeApiUrl {
 		return srv.repository.UpdateField(user, "wakatime_api_url", apiUrl)
+	}
+
+	return user, nil
+}
+
+// SetWakatimeOAuthCredentials stores an OAuth 2 access / refresh token pair for the WakaTime API,
+// obtained through the authorization code flow (see https://wakatime.com/developers#authentication).
+func (srv *UserService) SetWakatimeOAuthCredentials(user *models.User, accessToken string, refreshToken string) (*models.User, error) {
+	srv.FlushUserCache(user.ID)
+
+	if accessToken != user.WakatimeAccessToken {
+		if _, err := srv.repository.UpdateField(user, "wakatime_access_token", accessToken); err != nil {
+			return nil, err
+		}
+		user.WakatimeAccessToken = accessToken
+	}
+
+	if refreshToken != user.WakatimeRefreshToken {
+		if _, err := srv.repository.UpdateField(user, "wakatime_refresh_token", refreshToken); err != nil {
+			return nil, err
+		}
+		user.WakatimeRefreshToken = refreshToken
 	}
 
 	return user, nil

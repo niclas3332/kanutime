@@ -21,6 +21,35 @@ func TestUser_TZ(t *testing.T) {
 	assert.InDelta(t, time.Duration(offset2*int(time.Second)), sut2.TZOffset(), float64(1*time.Second))
 }
 
+func TestUser_TZCaching(t *testing.T) {
+	// See https://github.com/muety/wakapi/issues/1018
+	sut := &User{Location: "Europe/Berlin"}
+	tz1 := sut.TZ()
+	tz2 := sut.TZ()
+	assert.Same(t, tz1, tz2)
+}
+
+func TestUser_WakaTimeAuthHeader(t *testing.T) {
+	testCases := []struct {
+		name   string
+		user   *User
+		header string
+	}{
+		{"not connected", &User{}, ""},
+		{"api key only", &User{WakatimeApiKey: "test-key"}, "Basic dGVzdC1rZXk="},
+		{"oauth only", &User{WakatimeAccessToken: "waka_tok_123"}, "Bearer waka_tok_123"},
+		// api key takes precedence for legacy users with both connections, so that existing
+		// connections to custom instances are not silently re-routed to wakatime
+		{"both set - api key wins", &User{WakatimeApiKey: "test-key", WakatimeAccessToken: "waka_tok_123"}, "Basic dGVzdC1rZXk="},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.header, tc.user.WakaTimeAuthHeader())
+		})
+	}
+}
+
 func TestUser_MinDataAge(t *testing.T) {
 	c := conf.Load("", "")
 
