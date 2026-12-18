@@ -13,6 +13,7 @@ import { AiOverviewPage } from '@/pages/AiOverview'
 import { GoalsPage } from '@/pages/Goals'
 import { CalendarPage } from '@/pages/Calendar'
 import { SessionsPage } from '@/pages/Sessions'
+import { GitHubPage } from '@/pages/GitHub'
 
 export const router = createBrowserRouter(
   [
@@ -32,6 +33,7 @@ export const router = createBrowserRouter(
         { path: 'goals', element: <GoalsPage /> },
         { path: 'calendar', element: <CalendarPage /> },
         { path: 'sessions', element: <SessionsPage /> },
+        { path: 'github', element: <GitHubPage /> },
       ],
     },
   ],

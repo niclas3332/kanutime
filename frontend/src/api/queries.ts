@@ -9,6 +9,9 @@ import type {
   CalendarResponse,
   Goal,
   BootstrapResponse,
+  GitHubRemoteRepo,
+  GitHubState,
+  GitHubStats,
   HourlyResponse,
   InsightsResponse,
   LeaderboardResponse,
@@ -231,6 +234,50 @@ export function useGoals() {
         ...goal,
         progress: { ...goal.progress, history: goal.progress.history ?? [] },
       }))
+    },
+  })
+}
+
+export function useGitHub() {
+  return useQuery({
+    queryKey: ['github'],
+    queryFn: async ({ signal }) => {
+      const data = await request<GitHubState>('/github', { signal })
+      return { ...data, repos: data.repos ?? [] }
+    },
+  })
+}
+
+/** Commits, pull requests and coding time of a range; only asks when GitHub is connected. */
+export function useGitHubStats(params: Record<string, string>, enabled = true) {
+  return useQuery({
+    queryKey: ['github-stats', params],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const data = await request<GitHubStats>('/github/stats', { params, signal })
+      return {
+        ...data,
+        daily: data.daily ?? [],
+        commits: data.commits ?? [],
+        pull_requests: data.pull_requests ?? [],
+        uncommitted: data.uncommitted ?? [],
+        unlinked: data.unlinked ?? [],
+      }
+    },
+  })
+}
+
+/** The repos the connected token can see. Each call asks GitHub, so it is not refetched on focus. */
+export function useGitHubAvailableRepos(enabled: boolean) {
+  return useQuery({
+    queryKey: ['github-available'],
+    enabled,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const data = await request<{ repos: GitHubRemoteRepo[] | null }>('/github/available', { signal })
+      return data.repos ?? []
     },
   })
 }

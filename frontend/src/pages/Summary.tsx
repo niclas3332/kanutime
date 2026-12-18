@@ -37,6 +37,7 @@ import { StandOut } from '@/components/dashboard/StandOut'
 import { TodayTimeline } from '@/components/dashboard/TodayTimeline'
 import { AiBlock, type AIFigures } from '@/components/dashboard/AiBlock'
 import { ProjectCards } from '@/components/dashboard/ProjectCards'
+import { GitHubBlock } from '@/components/dashboard/GitHubBlock'
 
 const RANGE_PARAMS = ['interval', 'from', 'to', 'start']
 
@@ -499,6 +500,8 @@ export function SummaryPage() {
               <Breakdown title={t('breakdown.files')} items={summary.entities} formatLabel={fileName} />
             )}
           </div>
+
+          <GitHubBlock params={params} />
 
           {/*
             The activity grid always covers the past twelve months, independent of

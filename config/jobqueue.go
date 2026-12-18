@@ -20,6 +20,8 @@ const (
 	QueueMails        = "wakapi.mail"
 	QueueImports      = "wakapi.imports"
 	QueueHousekeeping = "wakapi.housekeeping"
+	// GitHub syncs run one at a time, so a slow GitHub never blocks the default queue.
+	QueueGitHub = "wakapi.github"
 )
 
 type JobQueueMetrics struct {

@@ -80,6 +80,12 @@ const (
 	MailProviderSmtp = "smtp"
 )
 
+const (
+	SecretsKeyOK      = ""
+	SecretsKeyMissing = "missing"
+	SecretsKeyInvalid = "invalid"
+)
+
 var emailProviders = []string{
 	MailProviderSmtp,
 }
@@ -183,6 +189,8 @@ type securityConfig struct {
 	PasswordResetMaxRate         string               `yaml:"password_reset_max_rate" default:"5/1h" env:"WAKAPI_PASSWORD_RESET_MAX_RATE"`
 	CookieKey                    string               `yaml:"cookie_key" default:"" env:"WAKAPI_COOKIE_KEY"` // base64 encoded key, used to derive session and authentication keys
 	CookieKeyBytes               []byte               `yaml:"-"`
+	SecretsKey                   string               `yaml:"secrets_key" default:"" env:"WAKAPI_SECRETS_KEY"` // base64 of 32 random bytes, encrypts stored secrets (GitHub tokens); its own key, never derived from password_salt or cookie_key
+	SecretsKeyBytes              []byte               `yaml:"-"`
 	OidcProviders                []oidcProviderConfig `yaml:"oidc"`
 	trustReverseProxyIpsParsed   []net.IPNet
 }
@@ -503,6 +511,33 @@ func (c *securityConfig) ParseTrustReverseProxyIPs() {
 	}
 }
 
+// ParseSecretsKey decodes SecretsKey. A key that is not base64 or not exactly
+// utils.SecretKeySize bytes long leaves SecretsKeyBytes empty.
+func (c *securityConfig) ParseSecretsKey() {
+	c.SecretsKeyBytes = nil
+	if c.SecretsKey == "" {
+		return
+	}
+	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(c.SecretsKey))
+	if err != nil || len(key) != utils.SecretKeySize {
+		slog.Warn("⚠️ secrets_key is not base64 of 32 bytes, features that store secrets (GitHub) are disabled")
+		return
+	}
+	c.SecretsKeyBytes = key
+}
+
+// SecretsKeyStatus tells whether secrets can be stored: SecretsKeyOK, SecretsKeyMissing
+// or SecretsKeyInvalid.
+func (c *securityConfig) SecretsKeyStatus() string {
+	if len(c.SecretsKeyBytes) == utils.SecretKeySize {
+		return SecretsKeyOK
+	}
+	if c.SecretsKey == "" {
+		return SecretsKeyMissing
+	}
+	return SecretsKeyInvalid
+}
+
 func (c *securityConfig) TrustReverseProxyIPs() []net.IPNet {
 	return c.trustReverseProxyIpsParsed
 }
@@ -666,6 +701,7 @@ func Load(configFlag string, version string) *Config {
 		slog.Warn("⚠️ Cookie key is too short, it is recommended to use at least 32 bytes for security reasons")
 	}
 	config.Security.CookieKeyBytes = cookieKey
+	config.Security.ParseSecretsKey()
 
 	config.Security.ParseTrustReverseProxyIPs()
 

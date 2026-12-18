@@ -178,3 +178,23 @@ type IWebAuthnRepository interface {
 	Update(*models.WebAuthnCredential) error
 	Delete(*models.WebAuthnCredential) error
 }
+
+type IGitHubRepository interface {
+	IBaseRepository
+	GetConnection(string) (*models.GitHubConnection, error)
+	GetConnections() ([]*models.GitHubConnection, error)
+	SaveConnection(*models.GitHubConnection) error
+	DeleteUserData(string) error
+	GetRepos(string) ([]*models.GitHubRepo, error)
+	InsertRepo(*models.GitHubRepo) error
+	SaveRepo(*models.GitHubRepo) error
+	DeleteRepo(uint) error
+	InsertCommits([]*models.GitHubCommit) error
+	GetKnownShas(uint, []string) (map[string]bool, error)
+	GetCommitsWithoutStats(uint, int) ([]*models.GitHubCommit, error)
+	UpdateCommitStats(uint, int, int) error
+	UpsertPullRequests([]*models.GitHubPullRequest) error
+	GetCommitsWithin(string, time.Time, time.Time) ([]*models.GitHubCommit, error)
+	GetLatestCommitBefore(uint, time.Time) (*models.GitHubCommit, error)
+	GetPullRequestsWithin(string, time.Time, time.Time) ([]*models.GitHubPullRequest, error)
+}

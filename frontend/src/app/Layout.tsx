@@ -37,6 +37,7 @@ const GROUPS: NavGroup[] = [
       { to: '/goals', label: 'nav.goals', icon: 'goals' },
       { to: '/sessions', label: 'nav.sessions', icon: 'sessions' },
       { to: '/calendar', label: 'nav.calendar', icon: 'calendar' },
+      { to: '/github', label: 'nav.github', icon: 'github' },
       {
         to: '/leaderboard',
         label: 'nav.leaderboard',

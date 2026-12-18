@@ -104,6 +104,11 @@ branding:
 security:
   password_salt:                        # change this
   cookie_key:                           # optional, base64-encoded custom key used derive session and authentication keys
+  # Key that encrypts secrets stored in the database (AES-256-GCM), currently the users' GitHub tokens.
+  # Base64 of exactly 32 random bytes, create one with: openssl rand -base64 32
+  # Leave empty to switch the GitHub integration off. Keep it stable and back it up: when it changes,
+  # stored tokens can no longer be read and every user has to connect GitHub again.
+  secrets_key:                          # or env WAKAPI_SECRETS_KEY
   insecure_cookies: true                # should be set to 'false', except when not running with HTTPS (e.g. on localhost)
   cookie_max_age: 172800
   allow_signup: true                    # whether to allow new user creation at all

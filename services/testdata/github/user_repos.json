@@ -1,0 +1,40 @@
+[
+  {
+    "id": 1001,
+    "node_id": "R_kgDOAAAD6Q",
+    "name": "kanutime",
+    "full_name": "octo-kanu/kanutime",
+    "private": false,
+    "owner": { "login": "octo-kanu", "id": 4242, "type": "User" },
+    "html_url": "https://github.com/octo-kanu/kanutime",
+    "description": "self-hosted coding stats",
+    "fork": true,
+    "created_at": "2025-08-19T10:00:00Z",
+    "updated_at": "2026-12-10T10:00:00Z",
+    "pushed_at": "2026-12-10T09:58:00Z",
+    "default_branch": "master",
+    "archived": false,
+    "disabled": false,
+    "visibility": "public",
+    "permissions": { "admin": true, "maintain": true, "push": true, "triage": true, "pull": true }
+  },
+  {
+    "id": 1002,
+    "node_id": "R_kgDOAAAD6g",
+    "name": "dotfiles",
+    "full_name": "octo-kanu/dotfiles",
+    "private": true,
+    "owner": { "login": "octo-kanu", "id": 4242, "type": "User" },
+    "html_url": "https://github.com/octo-kanu/dotfiles",
+    "description": null,
+    "fork": false,
+    "created_at": "2019-01-01T10:00:00Z",
+    "updated_at": "2026-11-02T10:00:00Z",
+    "pushed_at": "2026-11-02T09:00:00Z",
+    "default_branch": "main",
+    "archived": false,
+    "disabled": false,
+    "visibility": "private",
+    "permissions": { "admin": true, "maintain": true, "push": true, "triage": true, "pull": true }
+  }
+]

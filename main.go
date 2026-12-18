@@ -72,6 +72,7 @@ var (
 	webAuthnRepository        repositories.IWebAuthnRepository
 	aiStatsRepository         *repositories.AIStatsRepository
 	goalRepository            repositories.IGoalRepository
+	githubRepository          repositories.IGitHubRepository
 )
 
 var (
@@ -97,6 +98,7 @@ var (
 	webAuthnService        services.IWebAuthnService
 	aiStatsService         services.IAIStatsService
 	goalService            services.IGoalService
+	githubService          services.IGitHubService
 )
 
 // TODO: Refactor entire project to be structured after business domains
@@ -190,6 +192,7 @@ func main() {
 	webAuthnRepository = repositories.NewWebAuthnRepository(db)
 	aiStatsRepository = repositories.NewAIStatsRepository(db)
 	goalRepository = repositories.NewGoalRepository(db)
+	githubRepository = repositories.NewGitHubRepository(db)
 
 	// Services
 	mailService = mail.NewMailService()
@@ -213,6 +216,7 @@ func main() {
 	miscService = services.NewMiscService(userService, heartbeatService, summaryService, keyValueService, mailService)
 	webAuthnService = services.NewWebAuthnService(webAuthnRepository)
 	goalService = services.NewGoalService(goalRepository)
+	githubService = services.NewGitHubService(githubRepository)
 
 	if config.App.LeaderboardEnabled {
 		leaderboardService = services.NewLeaderboardService(leaderboardRepository, summaryService, userService)
@@ -224,6 +228,7 @@ func main() {
 	go reportService.Schedule()
 	go housekeepingService.Schedule()
 	go miscService.Schedule()
+	go githubService.Schedule()
 
 	if config.App.LeaderboardEnabled {
 		go leaderboardService.Schedule()
@@ -254,6 +259,7 @@ func main() {
 	uiGoalsHandler := uiRoutes.NewGoalsHandler(goalService, summaryService, heartbeatService)
 	uiCalendarHandler := uiRoutes.NewCalendarHandler(goalService, summaryService, heartbeatService)
 	uiSessionsHandler := uiRoutes.NewSessionsHandler(durationService, aliasService, heartbeatService, projectLabelService)
+	uiGitHubHandler := uiRoutes.NewGitHubHandler(githubService, durationService, aliasService)
 	uiSettingsHandler := uiRoutes.NewSettingsHandler(userService, heartbeatService, durationService, summaryService, aliasService, aggregationService, languageMappingService, projectLabelService, keyValueService, mailService, apiKeyService, webAuthnService, brandingService)
 
 	// Compat Handlers
@@ -396,6 +402,7 @@ func main() {
 	uiGoalsHandler.RegisterRoutes(uiApiRouter)
 	uiCalendarHandler.RegisterRoutes(uiApiRouter)
 	uiSessionsHandler.RegisterRoutes(uiApiRouter)
+	uiGitHubHandler.RegisterRoutes(uiApiRouter)
 
 	// Static Routes
 	// https://github.com/golang/go/issues/43431
