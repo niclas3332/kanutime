@@ -297,16 +297,6 @@ func main() {
 	setupHandler := routes.NewSetupHandler(userService)
 	miscHandler := routes.NewMiscHandler(userService)
 
-	// The server-rendered summary, settings, projects and leaderboard pages are no longer
-	// routed - the app answers those urls. Their handlers, templates and tests are left
-	// in place, so this is a routing change rather than a removal; construct and register
-	// them again to bring the old UI back.
-	//
-	//	summaryHandler := routes.NewSummaryHandler(summaryService, userService, heartbeatService, durationService, aliasService)
-	//	settingsHandler := routes.NewSettingsHandler(userService, heartbeatService, durationService, summaryService, aliasService, aggregationService, languageMappingService, projectLabelService, keyValueService, mailService, apiKeyService, webAuthnService, brandingService)
-	//	projectsHandler := routes.NewProjectsHandler(userService, heartbeatService, projectService)
-	//	leaderboardHandler := condition.Ternary[bool, routes.Handler](config.App.LeaderboardEnabled, routes.NewLeaderboardHandler(userService, leaderboardService), routes.NewNoopHandler())
-
 	// Setup Routing
 	router := chi.NewRouter()
 
@@ -365,11 +355,8 @@ func main() {
 
 	// Route registrations
 	//
-	// appHandler owns /app and additionally redirects /summary, /projects, /settings and
-	// /leaderboard into it. The server-rendered handlers for those four pages are still
-	// built above and their code and templates are untouched - they are simply not
-	// registered, so the app answers those urls instead. To put the old UI back, register
-	// them here again and drop registerLegacyRedirects in routes/app.go.
+	// appHandler serves the single-page app on its real paths (/summary, /projects,
+	// /settings, /leaderboard, ...) and redirects the staging urls below /app to them.
 	appHandler.RegisterRoutes(rootRouter)
 	homeHandler.RegisterRoutes(rootRouter)
 	loginHandler.RegisterRoutes(rootRouter)

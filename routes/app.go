@@ -24,28 +24,15 @@ const (
 	appShellMarker = "<!--wakapi:head-->"
 	// appAssetBase is where the SPA's hashed chunks live, relative to the deployment base path.
 	appAssetBase = "/assets/app/"
-	// appMountPrefix is where the SPA lives. It becomes "" at the final cutover, when the
-	// legacy handlers and templates are deleted and the app claims the real paths outright.
-	appMountPrefix = "/app"
+	// appMountPrefix is where the SPA lives below the deployment base path. Since the
+	// cutover the app owns the real paths (/summary, /settings, ...), so it is empty.
+	appMountPrefix = ""
+	// stagedAppPrefix is where the app lived while it was staged next to the old
+	// server-rendered pages. Links and bookmarks from that time redirect to the real path.
+	stagedAppPrefix = "/app"
+	// dashboardPath is the app's dashboard. /dashboard leads there too.
+	dashboardPath = "/summary"
 )
-
-// legacyPagePaths are the urls the server-rendered UI used to answer.
-//
-// They now redirect into the app. The old handlers and templates are still in the
-// repository and are simply not registered any more - re-enabling them is one line per
-// handler in main.go - so this is a routing change, not a removal.
-//
-// Keeping the redirect here rather than editing every caller is deliberate: login,
-// signup, the landing page, the password reset and every Stripe return build their
-// target as basePath + "/summary" or "/settings" in a dozen places. Pointing those at
-// the app individually would mean finding all of them and missing one; letting the old
-// path redirect means none of them can be wrong.
-var legacyPagePaths = []string{
-	"/summary",
-	"/projects",
-	"/settings",
-	"/leaderboard",
-}
 
 var errShellMarkerMissing = errors.New("spa shell is missing the " + appShellMarker + " marker")
 
@@ -105,11 +92,10 @@ func (h *AppHandler) RegisterRoutes(router chi.Router) {
 	)
 	authenticated.Get("/*", h.ServeShell)
 
-	// While staged, everything lives below appMountPrefix so it cannot collide with the
-	// legacy MVC routes. chi panics on a duplicate mount, which is the failure we want.
-	staged := chi.NewRouter()
+	// The app shares the root router with the server-rendered pages (landing, login,
+	// setup, ...). chi panics on a duplicate mount, which is the failure we want.
 	for _, path := range appRoutes {
-		staged.Mount(path, authenticated)
+		router.Mount(appMountPrefix+path, authenticated)
 	}
 
 	if h.config.App.LeaderboardEnabled {
@@ -124,40 +110,46 @@ func (h *AppHandler) RegisterRoutes(router chi.Router) {
 		}
 		public.Use(auth.Handler)
 		public.Get("/*", h.ServeShell)
-		staged.Mount("/leaderboard", public)
+		router.Mount(appMountPrefix+"/leaderboard", public)
 	}
 
-	staged.Get("/", http.RedirectHandler(h.appBase()+"/summary", http.StatusFound).ServeHTTP)
-
-	router.Mount(appMountPrefix, staged)
-
-	h.registerLegacyRedirects(router)
+	h.registerRedirects(router)
 }
 
-// registerLegacyRedirects points the old server-rendered urls at the app.
+// registerRedirects keeps the urls of the staging time working.
 //
-// 302 rather than 301: a permanent redirect is cached by the browser until it is
-// cleared, which would make going back to the old pages impossible to test. This
-// becomes 301 at the final cutover.
-func (h *AppHandler) registerLegacyRedirects(router chi.Router) {
-	for _, path := range legacyPagePaths {
-		// Both the path itself and anything below it, so a bookmarked sub-path lands in
-		// the right place rather than on a 404.
-		router.Get(path, h.RedirectToApp)
-		router.Get(path+"/*", h.RedirectToApp)
-	}
+// /app/* is permanent (301): the app will not move back there. /dashboard is a
+// temporary alias (302), so the dashboard can still be renamed without browsers
+// holding on to a cached redirect.
+func (h *AppHandler) registerRedirects(router chi.Router) {
+	router.Get(stagedAppPrefix, h.RedirectOutOfStaging)
+	router.Get(stagedAppPrefix+"/*", h.RedirectOutOfStaging)
+	router.Get("/dashboard", h.RedirectToDashboard)
 }
 
-// RedirectToApp sends a legacy url to its counterpart in the app, keeping the query
-// string so a shared link with a range or a filter still means the same thing.
-func (h *AppHandler) RedirectToApp(w http.ResponseWriter, r *http.Request) {
-	// r.URL.Path never contains base_path - the reverse proxy strips it before we see
-	// it - so the app base has to supply it again.
-	target := h.appBase() + r.URL.Path
-	if r.URL.RawQuery != "" {
-		target += "?" + r.URL.RawQuery
+// RedirectOutOfStaging sends /app/{path} to {path}, keeping the query string so a
+// shared link with a range or a filter still means the same thing.
+func (h *AppHandler) RedirectOutOfStaging(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, stagedAppPrefix)
+	if path == "" {
+		path = "/"
 	}
-	http.Redirect(w, r, target, http.StatusFound)
+	http.Redirect(w, r, h.withQuery(h.appBase()+path, r), http.StatusMovedPermanently)
+}
+
+func (h *AppHandler) RedirectToDashboard(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, h.withQuery(h.appBase()+dashboardPath, r), http.StatusFound)
+}
+
+// withQuery appends the request's query string to target.
+//
+// r.URL.Path never contains base_path - the reverse proxy strips it before we see it -
+// so callers build target from appBase, which supplies it again.
+func (h *AppHandler) withQuery(target string, r *http.Request) string {
+	if r.URL.RawQuery != "" {
+		return target + "?" + r.URL.RawQuery
+	}
+	return target
 }
 
 // appBase is the url prefix the client-side router lives under.

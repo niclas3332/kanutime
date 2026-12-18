@@ -7,18 +7,28 @@ meta {
 get {
   url: {{BASE_URL}}/summary
   body: none
-  auth: none
+  auth: bearer
 }
 
-# The old url is now a redirect into the app. Asserted without following it, so this
-# proves the redirect itself rather than whatever happens to be at the other end.
+auth:bearer {
+  token: {{WRITEUSER_TOKEN}}
+}
+
 assert {
-  res.status: eq 302
-  res.headers.location: endsWith /app/summary
+  res.status: eq 200
+  res.body: contains id="app"
+  res.headers['cache-control']: contains no-store
+  res.headers['content-type']: startsWith text/html
 }
 
 settings {
   encodeUrl: true
   timeout: 0
   followRedirects: false
+}
+
+docs {
+  Since the cutover the app answers on the real path itself - no redirect any more.
+  The shell carries a per-request head block (base href, server config), so it must
+  never be cached. An unbuilt frontend answers 503, which this would catch too.
 }

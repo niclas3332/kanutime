@@ -5,24 +5,31 @@ meta {
 }
 
 get {
-  url: {{BASE_URL}}/app/leaderboard
+  url: {{BASE_URL}}/leaderboard
   body: none
   auth: none
 }
 
-# The public leaderboard is the one page reachable without signing in, and it is the
-# easiest thing here to break unnoticed: the auth middleware makes it optional for this
-# one path only. Requested directly rather than through the redirect, and with
-# followRedirects off - otherwise a 302 to the login page would still end on html and
-# the assertion would pass while the feature was broken.
 assert {
   res.status: eq 200
   res.body: contains id="app"
   res.headers['cache-control']: contains no-store
 }
 
+script:pre-request {
+  bru.cookies.jar().clear()
+}
+
 settings {
   encodeUrl: true
   timeout: 0
   followRedirects: false
+}
+
+docs {
+  The public leaderboard is the one page reachable without signing in, and it is the
+  easiest thing here to break unnoticed: the auth middleware makes it optional for this
+  one path only. The cookie jar is cleared so no session from an earlier request can
+  make it pass, and followRedirects is off - otherwise a 302 to the landing page would
+  still end on html and the assertion would pass while the feature was broken.
 }

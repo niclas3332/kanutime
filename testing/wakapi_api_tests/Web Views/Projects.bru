@@ -5,18 +5,28 @@ meta {
 }
 
 get {
-  url: {{BASE_URL}}/projects
+  url: {{BASE_URL}}/projects/wakapi
   body: none
-  auth: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{WRITEUSER_TOKEN}}
 }
 
 assert {
-  res.status: eq 302
-  res.headers.location: endsWith /app/projects
+  res.status: eq 200
+  res.body: contains id="app"
+  res.headers['cache-control']: contains no-store
 }
 
 settings {
   encodeUrl: true
   timeout: 0
   followRedirects: false
+}
+
+docs {
+  A page below /projects (the project page) is served by the app too, so a reload on it
+  does not end on a 404.
 }
