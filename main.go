@@ -252,6 +252,7 @@ func main() {
 	uiAIHandler := uiRoutes.NewAIHandler(aiStatsService, summaryService, heartbeatService)
 	uiInsightsHandler := uiRoutes.NewInsightsHandler(summaryService, heartbeatService, aiStatsService)
 	uiGoalsHandler := uiRoutes.NewGoalsHandler(goalService, summaryService, heartbeatService)
+	uiCalendarHandler := uiRoutes.NewCalendarHandler(goalService, summaryService, heartbeatService)
 	uiSettingsHandler := uiRoutes.NewSettingsHandler(userService, heartbeatService, durationService, summaryService, aliasService, aggregationService, languageMappingService, projectLabelService, keyValueService, mailService, apiKeyService, webAuthnService, brandingService)
 
 	// Compat Handlers
@@ -392,6 +393,7 @@ func main() {
 	uiAIHandler.RegisterRoutes(uiApiRouter)
 	uiInsightsHandler.RegisterRoutes(uiApiRouter)
 	uiGoalsHandler.RegisterRoutes(uiApiRouter)
+	uiCalendarHandler.RegisterRoutes(uiApiRouter)
 
 	// Static Routes
 	// https://github.com/golang/go/issues/43431
