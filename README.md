@@ -480,6 +480,12 @@ $ ./testing/run_api_tests.sh
 
 ## 🤓 Developer notes
 
+### Web interface
+
+The web interface is a single-page app (React, in [frontend/](frontend)) that the Go server serves on the real paths: `/summary` (dashboard), `/projects`, `/insights`, `/goals`, `/sessions`, `/calendar`, `/github`, `/leaderboard`, `/ai`, `/wrapped`, `/settings` and `/shareables`, each including sub-paths. `/dashboard` redirects to `/summary`. The app used to live below `/app`; old links like `/app/summary?interval=today` get a permanent redirect (`301`) to the same path without `/app`, query string included. All of this works below a `base_path` as well (e.g. `/wakapi/summary`).
+
+A few pages stay server-rendered Go templates in [views/](views): the landing page, login, sign-up, password reset, imprint, the setup instructions, and the e-mails ([views/mail/](views/mail)). The pages (not the e-mails) are translated into English and German with a small message catalogue in [i18n/](i18n). The language is the one picked in the app (cookie `kanutime_language`), otherwise the browser's `Accept-Language`, otherwise English. Messages the `/api/ui` endpoints return go through the same catalogue. Badges and SVG cards stay English.
+
 ### Building web assets
 
 To keep things minimal, all JS and CSS assets are included as static files and checked in to Git. [TailwindCSS](https://tailwindcss.com/docs/installation#building-for-production) and [Iconify](https://iconify.design/docs/icon-bundles/) require an additional build step. To only require this at the time of development, the compiled assets are checked in to Git as well.
