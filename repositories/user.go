@@ -155,6 +155,7 @@ func (r *UserRepository) Update(user *models.User) (*models.User, error) {
 		"start_of_week":            user.StartOfWeek,
 		"reports_weekly":           user.ReportsWeekly,
 		"public_leaderboard":       user.PublicLeaderboard,
+		"public_api_disabled":      user.PublicApiDisabled,
 		"subscribed_until":         user.SubscribedUntil,
 		"subscription_renewal":     user.SubscriptionRenewal,
 		"stripe_customer_id":       user.StripeCustomerId,

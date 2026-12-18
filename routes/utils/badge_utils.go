@@ -8,6 +8,10 @@ import (
 	"github.com/muety/wakapi/models"
 )
 
+// ErrPublicApiDisabled is the answer of every username-based public endpoint while the
+// user has the "Public API" switch off.
+const ErrPublicApiDisabled = "user did not enable the public api"
+
 const (
 	intervalPattern     = `interval:([a-z0-9_]+)`
 	entityFilterPattern = `(project|os|editor|language|machine|label):([^:?&/]+)`
@@ -25,6 +29,10 @@ func init() {
 
 func GetBadgeParams(reqPath string, authorizedUser, requestedUser *models.User) (*models.KeyedInterval, *models.Filters, error) {
 	isSameUser := authorizedUser != nil && authorizedUser.ID == requestedUser.ID
+
+	if !isSameUser && !requestedUser.PublicApiEnabled() {
+		return nil, nil, errors.New(ErrPublicApiDisabled)
+	}
 
 	var filterEntity, filterKey string
 	if groups := entityFilterReg.FindStringSubmatch(reqPath); len(groups) > 2 {

@@ -309,6 +309,8 @@ func (srv *UserService) CreateOrGet(signup *models.Signup, isAdmin bool) (*model
 		InvitedBy:  signup.InvitedBy,
 		AuthType:   signup.OidcProvider, // empty for local auth, will fallback to column default value
 		Sub:        signup.OidcSubject,
+		// The "Public API" switch is off for new users; see models.User.PublicApiEnabled.
+		PublicApiDisabled: true,
 	}
 
 	if hash, err := utils.HashPassword(u.Password, srv.config.Security.PasswordSalt); err != nil {
