@@ -29,6 +29,14 @@ func CheckFilterPermissions(filters *models.Filters, user *models.User) error {
 	if filters.Branch.Exists() && !user.ShareProjects {
 		return errors.New("user did not opt in to share entity-specific data")
 	}
+	// Entities are file paths. They reveal more than project names (directory layout,
+	// file names, often the user's home directory), and no share flag ever exposes them:
+	// the public stats endpoint has no file list and the summaries endpoint is owner-only.
+	// So third parties must never filter by them, whatever the user shares - otherwise the
+	// filtered total would tell whether a guessed path exists and how long it was edited.
+	if filters.Entity.Exists() {
+		return errors.New("user did not opt in to share entity-specific data")
+	}
 	// there is no opt-in flag for categories, so third parties must never filter by them
 	if filters.Category.Exists() {
 		return errors.New("user did not opt in to share entity-specific data")
