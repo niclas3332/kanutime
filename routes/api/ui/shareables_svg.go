@@ -129,7 +129,8 @@ func (r *ShareRenderer) renderSVG(user *models.User, kind string, cfg models.Sha
 	case models.ShareableBadge:
 		return r.renderBadge(user, cfg)
 	case models.ShareableActivity:
-		return r.renderActivityCard(user, cfg, p), nil
+		body, _ := r.renderActivityCard(user, cfg, p)
+		return body, nil
 	case models.ShareableWeekly:
 		return r.renderWeeklyCard(user, cfg, p)
 	case models.ShareableAI:
@@ -223,7 +224,8 @@ func badgeColorIsHex(color string) bool {
 	return true
 }
 
-func (r *ShareRenderer) renderActivityCard(user *models.User, cfg models.ShareableConfig, p sharePalette) []byte {
+// renderActivityCard returns the card and its width, which depends on the number of weeks.
+func (r *ShareRenderer) renderActivityCard(user *models.User, cfg models.ShareableConfig, p sharePalette) ([]byte, float64) {
 	const (
 		cell    = 11.0
 		gap     = 3.0
@@ -234,6 +236,17 @@ func (r *ShareRenderer) renderActivityCard(user *models.User, cfg models.Shareab
 	now := time.Now().In(tz)
 	// Columns are weeks starting Monday, like the app's activity chart.
 	from := datetime.BeginOfWeek(now.AddDate(0, -12, 0), time.Monday)
+	// A user who started tracking within that window sees the card start with the month
+	// of the first heartbeat instead of empty months. The first column then begins on
+	// that month's first day; the cells before it in the same week are left out.
+	trimmed := false
+	if first, err := r.heartbeatSrvc.GetFirstByUser(user); err == nil && !first.IsZero() {
+		first = first.In(tz)
+		if monthStart := time.Date(first.Year(), first.Month(), 1, 0, 0, 0, 0, tz); monthStart.After(from) && monthStart.Before(now) {
+			from, trimmed = monthStart, true
+		}
+	}
+	lead := (int(from.Weekday()) + 6) % 7 // days between the column's Monday and from
 	days := r.dailyTotals(user, cfg, from, now)
 	levels := shareLevels(days)
 
@@ -248,12 +261,23 @@ func (r *ShareRenderer) renderActivityCard(user *models.User, cfg models.Shareab
 	if summary, err := r.summarySrvc.Aliased(from, now, user, r.summarySrvc.Retrieve, filters, nil, false); err == nil {
 		total = summary.TotalTime().Seconds()
 	}
-	cols := int(math.Ceil(float64(len(days)) / 7))
-	w := math.Max(gridX+float64(cols)*(cell+gap)+sharePad-gap, 360)
+	cols := int(math.Ceil(float64(lead+len(days)) / 7))
+	// A short range still gets the width of the other cards, so the header and the
+	// legend have room.
+	w := math.Max(gridX+float64(cols)*(cell+gap)+sharePad-gap, shareCardW)
 	h := gridTop + 7*(cell+gap) + 34
 
+	months := shareMonths[cfg.Lang]
+	if months[0] == "" {
+		months = shareMonths["en"]
+	}
+
 	title := cardTitle(cfg, "activity")
-	subtitle := shareText(cfg.Lang, "past12Months") + " · " + shareText(cfg.Lang, "coded") + " " + shareDuration(total)
+	period := shareText(cfg.Lang, "past12Months")
+	if trimmed {
+		period = shareText(cfg.Lang, "since") + " " + months[from.Month()-1] + " " + from.Format("2006")
+	}
+	subtitle := period + " · " + shareText(cfg.Lang, "coded") + " " + shareDuration(total)
 	if len(cfg.Projects) == 1 {
 		subtitle = cfg.Projects[0] + " · " + subtitle
 	}
@@ -267,16 +291,14 @@ func (r *ShareRenderer) renderActivityCard(user *models.User, cfg models.Shareab
 		c.text(sharePad, gridTop+float64(row)*(cell+gap)+cell-1, "s", "", weekdays[(row+1)%7])
 	}
 
-	months := shareMonths[cfg.Lang]
-	if months[0] == "" {
-		months = shareMonths["en"]
-	}
 	lastMonth := -1
 	for i, d := range days {
-		col, row := i/7, i%7
+		col, row := (lead+i)/7, (lead+i)%7
 		x := gridX + float64(col)*(cell+gap)
 		y := gridTop + float64(row)*(cell+gap)
-		if row == 0 && int(d.Date.Month()) != lastMonth && col < cols-1 {
+		// A month is named above the column of its first Monday; the first column also
+		// names the month it starts in, even when it starts mid-week.
+		if (row == 0 || i == 0) && int(d.Date.Month()) != lastMonth && (col < cols-1 || i == 0) {
 			lastMonth = int(d.Date.Month())
 			c.text(x, gridTop-7, "s", "", months[d.Date.Month()-1])
 		}
@@ -300,7 +322,7 @@ func (r *ShareRenderer) renderActivityCard(user *models.User, cfg models.Shareab
 		c.bar(lx+float64(level)*(cell+gap), ly, cell, cell, fill, "")
 	}
 	c.text(lx+5*(cell+gap)+4, ly+cell-1, "s", "", shareText(cfg.Lang, "more"))
-	return c.bytes()
+	return c.bytes(), w
 }
 
 // weeklyWindow is the week a weekly card shows and the period it is compared with:

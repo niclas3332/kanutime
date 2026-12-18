@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"html/template"
+	"math"
 	"time"
 
 	"github.com/muety/wakapi/models"
@@ -86,8 +87,11 @@ type profileView struct {
 	AITiles      []profileTile
 	AINote       string
 	Activity     template.HTML
-	SharedWith   string
-	Generated    string
+	// ActivityMinWidth keeps the activity card readable on a phone (it scrolls instead
+	// of shrinking below this), but never stretches a short card beyond its own width.
+	ActivityMinWidth int
+	SharedWith       string
+	Generated        string
 }
 
 func (r *ShareRenderer) renderProfile(user *models.User, cfg models.ShareableConfig) ([]byte, error) {
@@ -147,7 +151,9 @@ func (r *ShareRenderer) renderProfile(user *models.User, cfg models.ShareableCon
 		activityCfg := cfg
 		activityCfg.Title = ""
 		// The card is our own output with every text escaped, so it can go in as markup.
-		view.Activity = template.HTML(r.renderActivityCard(user, activityCfg, paletteFor(models.ShareableThemeDark)))
+		card, width := r.renderActivityCard(user, activityCfg, paletteFor(models.ShareableThemeDark))
+		view.Activity = template.HTML(card)
+		view.ActivityMinWidth = int(math.Min(width, 600))
 	}
 
 	var buf bytes.Buffer
@@ -193,7 +199,7 @@ li{margin-bottom:12px}
 .note{margin:10px 0 0;color:#8f8aa4;font-size:12px}
 /* rtl only for the scroll start: on a phone the grid opens at the newest weeks */
 .activity{margin-top:12px;overflow-x:auto;direction:rtl}
-.activity svg{display:block;min-width:600px;max-width:100%;height:auto;direction:ltr}
+.activity svg{display:block;min-width:var(--activity-min-width,600px);max-width:100%;height:auto;direction:ltr}
 .aitiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
 footer{margin-top:28px;color:#8f8aa4;font-size:12px}
 </style>
@@ -214,7 +220,7 @@ footer{margin-top:28px;color:#8f8aa4;font-size:12px}
 {{if .AITiles}}<section class="panel section"><h2>{{.AITitle}}</h2><div class="aitiles">
 {{range .AITiles}}<div><div class="label">{{.Label}}</div><div class="value">{{.Value}}</div></div>
 {{end}}</div>{{if .AINote}}<p class="note">{{.AINote}}</p>{{end}}</section>{{end}}
-{{if .Activity}}<section class="activity">{{.Activity}}</section>{{end}}
+{{if .Activity}}<section class="activity" style="--activity-min-width:{{.ActivityMinWidth}}px">{{.Activity}}</section>{{end}}
 <footer>{{.SharedWith}} {{.InstanceName}} · {{.Generated}}</footer>
 </main>
 </body>

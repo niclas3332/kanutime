@@ -54,7 +54,8 @@ export function Preview({ kind, config, className }: { kind: ShareableKind; conf
             onError={() => setFailed(src)}
             className={clsx(
               'max-w-full',
-              kind === 'badge' ? 'h-5' : kind === 'activity' ? 'h-auto w-full' : 'h-auto w-full max-w-[460px]',
+              // The activity card is as wide as its weeks: shown at its own size, shrunk on small screens.
+              kind === 'badge' ? 'h-5' : kind === 'activity' ? 'h-auto' : 'h-auto w-full max-w-[460px]',
             )}
           />
         ))}
