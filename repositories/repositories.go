@@ -106,6 +106,17 @@ type IGoalRepository interface {
 	Delete(uint) error
 }
 
+type IShareableRepository interface {
+	IBaseRepository
+	GetByUser(string) ([]*models.Shareable, error)
+	GetById(uint) (*models.Shareable, error)
+	GetByTokenHash(string) (*models.Shareable, error)
+	Insert(*models.Shareable) (*models.Shareable, error)
+	Update(*models.Shareable) (*models.Shareable, error)
+	UpdateLastUsed(uint, time.Time) error
+	Delete(uint) error
+}
+
 type IProjectLabelRepository interface {
 	IBaseRepository
 	GetAll() ([]*models.ProjectLabel, error)

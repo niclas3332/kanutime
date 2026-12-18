@@ -107,6 +107,17 @@ type IGoalService interface {
 	Delete(*models.Goal) error
 }
 
+type IShareableService interface {
+	GetByUser(string) ([]*models.Shareable, error)
+	GetById(uint) (*models.Shareable, error)
+	GetByToken(string) (*models.Shareable, error)
+	Create(*models.Shareable) (*models.Shareable, string, error)
+	Update(*models.Shareable) (*models.Shareable, error)
+	RegenerateToken(*models.Shareable) (*models.Shareable, string, error)
+	MarkUsed(*models.Shareable, time.Time) error
+	Delete(*models.Shareable) error
+}
+
 type IProjectLabelService interface {
 	GetById(uint) (*models.ProjectLabel, error)
 	GetByUser(string) ([]*models.ProjectLabel, error)

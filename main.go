@@ -72,6 +72,7 @@ var (
 	webAuthnRepository        repositories.IWebAuthnRepository
 	aiStatsRepository         *repositories.AIStatsRepository
 	goalRepository            repositories.IGoalRepository
+	shareableRepository       repositories.IShareableRepository
 )
 
 var (
@@ -97,6 +98,7 @@ var (
 	webAuthnService        services.IWebAuthnService
 	aiStatsService         services.IAIStatsService
 	goalService            services.IGoalService
+	shareableService       services.IShareableService
 )
 
 // TODO: Refactor entire project to be structured after business domains
@@ -190,6 +192,7 @@ func main() {
 	webAuthnRepository = repositories.NewWebAuthnRepository(db)
 	aiStatsRepository = repositories.NewAIStatsRepository(db)
 	goalRepository = repositories.NewGoalRepository(db)
+	shareableRepository = repositories.NewShareableRepository(db)
 
 	// Services
 	mailService = mail.NewMailService()
@@ -213,6 +216,7 @@ func main() {
 	miscService = services.NewMiscService(userService, heartbeatService, summaryService, keyValueService, mailService)
 	webAuthnService = services.NewWebAuthnService(webAuthnRepository)
 	goalService = services.NewGoalService(goalRepository)
+	shareableService = services.NewShareableService(shareableRepository)
 
 	if config.App.LeaderboardEnabled {
 		leaderboardService = services.NewLeaderboardService(leaderboardRepository, summaryService, userService)
@@ -252,6 +256,11 @@ func main() {
 	uiAIHandler := uiRoutes.NewAIHandler(aiStatsService, summaryService, heartbeatService)
 	uiInsightsHandler := uiRoutes.NewInsightsHandler(summaryService, heartbeatService, aiStatsService)
 	uiGoalsHandler := uiRoutes.NewGoalsHandler(goalService, summaryService, heartbeatService)
+	// One renderer for the owner's preview and the public urls, so both share a cache
+	// and the preview is exactly what the world sees.
+	shareRenderer := uiRoutes.NewShareRenderer(summaryService, aiStatsService, heartbeatService, brandingService)
+	uiShareablesHandler := uiRoutes.NewShareablesHandler(shareableService, userService, shareRenderer)
+	publicShareablesHandler := uiRoutes.NewPublicShareablesHandler(shareableService, userService, shareRenderer)
 	uiSettingsHandler := uiRoutes.NewSettingsHandler(userService, heartbeatService, durationService, summaryService, aliasService, aggregationService, languageMappingService, projectLabelService, keyValueService, mailService, apiKeyService, webAuthnService, brandingService)
 
 	// Compat Handlers
@@ -360,6 +369,7 @@ func main() {
 	setupHandler.RegisterRoutes(rootRouter)
 	subscriptionHandler.RegisterRoutes(rootRouter)
 	miscHandler.RegisterRoutes(rootRouter)
+	publicShareablesHandler.RegisterRoutes(rootRouter)
 
 	// API route registrations
 	rootApiHandler.RegisterRoutes(apiRouter)
@@ -392,6 +402,7 @@ func main() {
 	uiAIHandler.RegisterRoutes(uiApiRouter)
 	uiInsightsHandler.RegisterRoutes(uiApiRouter)
 	uiGoalsHandler.RegisterRoutes(uiApiRouter)
+	uiShareablesHandler.RegisterRoutes(uiApiRouter)
 
 	// Static Routes
 	// https://github.com/golang/go/issues/43431
