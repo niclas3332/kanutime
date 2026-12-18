@@ -22,6 +22,7 @@ const PATHS = {
       <circle cx="12" cy="12" r="1" />
     </>
   ),
+  sessions: <path d="M4 6h16M4 12h10M4 18h13" />,
   setup: <path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 01-12 0zM12 18v4" />,
   docs: <path d="M4 4h11l5 5v11H4zM15 4v5h5M8 13h8M8 17h5" />,
   chevronLeft: <path d="M15 4l-8 8 8 8" />,
