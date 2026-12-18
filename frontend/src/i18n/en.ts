@@ -818,7 +818,7 @@ export const en = {
   'github.settings.error.unreachable': "GitHub could not be reached. Try again later.",
   'github.settings.error.unknownRepo': "A picked repository is no longer visible to the token. Reload the list.",
   'github.settings.reposTitle': "Repositories",
-  'github.settings.reposIntro': "Pick the repos to track. A repo counts for the coding project with its name; type another project name to change that. New repos are read back 90 days.",
+  'github.settings.reposIntro': "Pick the repos to track. A repo counts for the coding project with its name; type another project name to change that. New repos are read with their whole history; a large repo fills in over several syncs (every 15 minutes).",
   'github.settings.reposLoading': "Loading your repositories from GitHub…",
   'github.settings.reposError': "Could not load the repositories from GitHub.",
   'github.settings.reposEmpty': "The token cannot see any repository. Give it access to your repos on GitHub.",

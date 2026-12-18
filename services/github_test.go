@@ -238,7 +238,7 @@ func TestGitHubService_SetReposOnlyAcceptsReposOfTheToken(t *testing.T) {
 		assert.Equal(t, "octo-kanu/kanutime", repos[1].FullName)
 		assert.Equal(t, "wakapi", repos[1].Project)
 		assert.Equal(t, "master", repos[1].DefaultBranch)
-		assert.Equal(t, env.srv.now().AddDate(0, 0, -githubHistoryDays), repos[1].HistoryFrom.T().UTC())
+		assert.Equal(t, models.GitHubFullHistory, repos[1].HistoryFrom.T().UTC(), "the whole history (owner's decision 2026-12-18)")
 	}
 
 	// Dropping a repo from the selection removes it.
@@ -268,12 +268,13 @@ func TestGitHubService_FirstSyncFillsCommitsPullsAndStats(t *testing.T) {
 
 	var pulls []models.GitHubPullRequest
 	require.NoError(t, env.db.Order("number asc").Find(&pulls).Error)
-	if assert.Len(t, pulls, 2, "only the user's own pull requests inside the history window") {
-		assert.Equal(t, 7, pulls[0].Number)
-		assert.NotNil(t, pulls[0].MergedAt)
-		assert.Equal(t, 9, pulls[1].Number)
-		assert.True(t, pulls[1].Draft)
-		assert.Equal(t, "open", pulls[1].State)
+	if assert.Len(t, pulls, 3, "only the user's own pull requests, the whole history (owner's decision 2026-12-18)") {
+		assert.Equal(t, 3, pulls[0].Number, "the old one from 2025 too")
+		assert.Equal(t, 7, pulls[1].Number)
+		assert.NotNil(t, pulls[1].MergedAt)
+		assert.Equal(t, 9, pulls[2].Number)
+		assert.True(t, pulls[2].Draft)
+		assert.Equal(t, "open", pulls[2].State)
 	}
 
 	conn, _ := env.srv.GetConnection("alice")

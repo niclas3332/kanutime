@@ -17,6 +17,11 @@ const (
 	GitHubStatusTokenUnreadable = "token_unreadable"
 )
 
+// GitHubFullHistory as a repo's HistoryFrom means: read the whole history (owner's
+// decision 2026-12-18). It is a day after the Unix epoch, because MySQL stores the
+// column as TIMESTAMP, which starts there.
+var GitHubFullHistory = time.Date(1970, 1, 2, 0, 0, 0, 0, time.UTC)
+
 // GitHubConnection holds one user's GitHub token (encrypted with the secrets key) and
 // the state of the background sync.
 type GitHubConnection struct {
@@ -49,14 +54,22 @@ type GitHubRepo struct {
 	// project with the repo's name.
 	Project string `json:"project" gorm:"type:varchar(255)"`
 	// HistoryFrom is how far back the sync reaches; fixed when the repo is added, so
-	// the commit request url stays the same and its ETag keeps matching.
-	HistoryFrom   CustomTime  `json:"history_from" gorm:"timeScale:3; not null"`
-	CommitsETag   string      `json:"-" gorm:"column:commits_etag; type:varchar(255)"`
-	PullsETag     string      `json:"-" gorm:"column:pulls_etag; type:varchar(255)"`
-	PullsSyncedAt *CustomTime `json:"-" gorm:"timeScale:3"`
-	LastSyncAt    *CustomTime `json:"last_sync_at" gorm:"timeScale:3"`
-	LastError     string      `json:"last_error" gorm:"type:varchar(255)"`
-	CreatedAt     CustomTime  `json:"-" gorm:"timeScale:3"`
+	// the commit request url stays the same and its ETag keeps matching. New repos get
+	// GitHubFullHistory.
+	HistoryFrom CustomTime `json:"history_from" gorm:"timeScale:3; not null"`
+	CommitsETag string     `json:"-" gorm:"column:commits_etag; type:varchar(255)"`
+	// CommitsSyncedAt is the last time the commits were read; nil until the first page
+	// of the first walk was read.
+	CommitsSyncedAt *CustomTime `json:"-" gorm:"timeScale:3"`
+	// CommitsHistoryNext and PullsHistoryNext are the pages where the walk back through
+	// the history goes on in the next run; empty when the whole history was read.
+	CommitsHistoryNext string      `json:"-" gorm:"type:text"`
+	PullsETag          string      `json:"-" gorm:"column:pulls_etag; type:varchar(255)"`
+	PullsSyncedAt      *CustomTime `json:"-" gorm:"timeScale:3"`
+	PullsHistoryNext   string      `json:"-" gorm:"type:text"`
+	LastSyncAt         *CustomTime `json:"last_sync_at" gorm:"timeScale:3"`
+	LastError          string      `json:"last_error" gorm:"type:varchar(255)"`
+	CreatedAt          CustomTime  `json:"-" gorm:"timeScale:3"`
 }
 
 func (GitHubRepo) TableName() string {

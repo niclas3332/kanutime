@@ -816,7 +816,7 @@ export const de: Messages = {
   'github.settings.error.unreachable': "GitHub ist nicht erreichbar. Versuche es später noch einmal.",
   'github.settings.error.unknownRepo': "Ein ausgewähltes Repository ist für den Token nicht mehr sichtbar. Lade die Liste neu.",
   'github.settings.reposTitle': "Repositories",
-  'github.settings.reposIntro': "Wähle die Repos aus, die erfasst werden sollen. Ein Repo zählt für das Coding-Projekt mit seinem Namen; gib einen anderen Projektnamen ein, um das zu ändern. Neue Repos werden 90 Tage zurück gelesen.",
+  'github.settings.reposIntro': "Wähle die Repos aus, die erfasst werden sollen. Ein Repo zählt für das Coding-Projekt mit seinem Namen; gib einen anderen Projektnamen ein, um das zu ändern. Neue Repos werden mit ihrer ganzen Geschichte gelesen; ein großes Repo füllt sich über mehrere Abgleiche (alle 15 Minuten).",
   'github.settings.reposLoading': "Deine Repositories werden von GitHub geladen…",
   'github.settings.reposError': "Die Repositories konnten nicht von GitHub geladen werden.",
   'github.settings.reposEmpty': "Der Token sieht kein Repository. Gib ihm auf GitHub Zugriff auf deine Repos.",
