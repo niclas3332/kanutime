@@ -5,18 +5,28 @@ meta {
 }
 
 post {
-  url: {{BASE_URL}}/settings
-  body: formUrlEncoded
+  url: {{BASE_URL}}/api/ui/language-mappings
+  body: json
   auth: none
 }
 
-body:form-urlencoded {
-  action: add_mapping
-  extension: go
-  language: Gogo
+headers {
+  X-Wakapi-Request: 1
+}
+
+body:json {
+  {
+    "extension": "go",
+    "language": "Gogo"
+  }
 }
 
 assert {
-  res.status: eq 200
-  res.body: contains Mapping added successfully
+  res.status: eq 201
+  res('message'): eq Mapping added.
+}
+
+docs {
+  The settings page saves through the ui api since the cutover. It authenticates with
+  the session cookie from step 1 and needs the csrf header.
 }

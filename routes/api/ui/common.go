@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/muety/wakapi/helpers"
+	"github.com/muety/wakapi/i18n"
 	"github.com/muety/wakapi/middlewares"
 	"github.com/muety/wakapi/models"
 	"github.com/muety/wakapi/utils"
@@ -73,6 +74,9 @@ type errorResponse struct {
 	Error string `json:"error"`
 }
 
+// respondError sends message in the language of the app (see i18n.FromRequest); the
+// app shows it as it is. Messages are written in English and looked up in i18n's
+// German catalogue.
 func respondError(w http.ResponseWriter, r *http.Request, status int, message string) {
-	helpers.RespondJSON(w, r, status, &errorResponse{Error: message})
+	helpers.RespondJSON(w, r, status, &errorResponse{Error: i18n.T(i18n.FromRequest(r), message)})
 }

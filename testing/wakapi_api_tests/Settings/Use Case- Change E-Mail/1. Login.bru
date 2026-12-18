@@ -17,5 +17,10 @@ body:form-urlencoded {
 
 assert {
   res.status: eq 200
-  res.body: contains Total Time
+  res.body: contains id="app"
+}
+
+docs {
+  The login redirects to the dashboard, which is the single-page app since the cutover.
+  The session cookie from this request is what the next step authenticates with.
 }

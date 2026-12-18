@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   const webAuthnButton = document.getElementById("webauthn_login");
+  if (!webAuthnButton) return; // passkeys are disabled on this server
   webAuthnButton.onclick = () => {
     fetch("webauthn/options/", {
       method: "GET",
@@ -26,8 +27,9 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       .catch(error => {
         if (!error.message.startsWith('json_error:')) {
-          const errorDetail = (error && error.message) ? " Error: " + error.message : "";  
-          alert("WebAuthn authentication failed. Please try again or use your password." + errorDetail);  
+          const errorDetail = (error && error.message) ? " Error: " + error.message : "";
+          // The text comes translated from the page.
+          alert(webAuthnButton.dataset.error + errorDetail);
         }
       });
   };

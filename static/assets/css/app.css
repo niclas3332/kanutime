@@ -13,6 +13,13 @@ main {
     padding-bottom: 86px;
 }
 
+/* The footer stacks into three lines below the lg breakpoint and needs the room. */
+@media (max-width: 1023px) {
+    main {
+        padding-bottom: 150px;
+    }
+}
+
 [v-cloak] {
     display: none;
 }
@@ -29,6 +36,7 @@ main {
   --accent: 255 197 61;      /* #ffc53d */
   --on-accent: 23 19 10;     /* #17130a, text on amber */
   --danger: 230 103 103;     /* #e66767 */
+  --up: 126 226 168;         /* #7ee2a8 */
 }
 
 /* Additional classes */
@@ -93,22 +101,6 @@ main {
     @apply appearance-none bg-card focus:bg-focused text-foreground outline-none rounded w-full py-2 px-4;
 }
 
-.select-default {
-    @apply input-default cursor-pointer;
-}
-
-.menu-item {
-    @apply flex items-center text-sm font-semibold space-x-2 rounded hover:bg-card py-2 px-4 cursor-pointer;
-}
-
-.submenu-item {
-    @apply hover:bg-focused rounded p-1 text-right;
-}
-
-.chip {
-    @apply text-xs bg-card rounded rounded-full py-1 px-2 font-semibold inline-block mb-1;
-}
-
 .link {
     @apply font-semibold text-secondary hover:text-foreground;
 }
@@ -129,84 +121,10 @@ main {
     @apply border-danger;
 }
 
-.leaderboard-default {
-    @apply border-muted;
-}
-
-.leaderboard-self {
-    margin-left: -10px;
-    margin-right: -10px;
-    padding-left: calc(1rem + 10px);
-    padding-right: calc(1rem + 10px);
-    @apply border-accent bg-focused;
-}
-
-.text-gold {
-    color: #DAA520;
-}
-
-.leaderboard-gold {
-    border-color: #DAA520;
-}
-
-.leaderboard-silver {
-    border-color: #c0c0c0;
-}
-
-.leaderboard-bronze {
-    border-color: #cd7f32;
-}
-
-::-webkit-calendar-picker-indicator {
-    filter: invert(1);
-    cursor: pointer;
-}
-
 .max-available {
     max-width: -moz-available;
     max-width: -webkit-fill-available;
     max-width: fill-available;
-}
-
-.projects-item a {
-    @apply flex flex-col align-middle bg-focused hover:bg-card py-2 px-4 rounded rounded-md shadow-md hover:shadow-lg;
-}
-
-.projects-item .color-fading {
-    @apply absolute w-full h-full rounded rounded-md;
-    pointer-events: none;
-}
-
-.disabled {
-    pointer-events: none;
-    cursor: default;
-    opacity: 75%;
-}
-
-.entity-filter-control {
-    width: 160px;
-    @apply text-foreground text-sm;
-}
-
-.entity-filter-control label {
-    @apply font-semibold capitalize align-text-bottom;
-}
-
-.entity-filter-control select {
-    @apply truncate py-1.5 px-2.5;
-}
-
-/*
-#summary-page svg rect {
-    cursor: help;
-}
-*/
-
-.wi-min {
-    width: min-content !important;
-}
-
-#online-indicator {
 }
 
 .live-indicator {
@@ -228,15 +146,6 @@ main {
     100% {
         opacity: 0.5;
     }
-}
-
-#time-picker-dropdown kbd {
-    border: rgb(var(--muted)) 1px solid;
-    border-radius: .25rem;
-    padding: 0 8px;
-    font-weight: normal;
-    font-size: x-small;
-    margin-left: 8px;
 }
 
 @media print {

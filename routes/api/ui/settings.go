@@ -10,6 +10,7 @@ import (
 
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/helpers"
+	"github.com/muety/wakapi/i18n"
 	"github.com/muety/wakapi/models"
 	"github.com/muety/wakapi/services"
 )
@@ -149,8 +150,9 @@ type messageResponse struct {
 	Message string `json:"message"`
 }
 
+// respondMessage translates like respondError.
 func respondMessage(w http.ResponseWriter, r *http.Request, status int, message string) {
-	helpers.RespondJSON(w, r, status, &messageResponse{Message: message})
+	helpers.RespondJSON(w, r, status, &messageResponse{Message: i18n.T(i18n.FromRequest(r), message)})
 }
 
 // lockAggregation also respects the aggregation service's own lock, held by the nightly

@@ -6,6 +6,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/gorilla/schema"
 	conf "github.com/muety/wakapi/config"
+	"github.com/muety/wakapi/i18n"
 	"github.com/muety/wakapi/middlewares"
 	"github.com/muety/wakapi/models/view"
 	routeutils "github.com/muety/wakapi/routes/utils"
@@ -90,7 +91,7 @@ func (h *HomeHandler) buildViewModel(r *http.Request, w http.ResponseWriter) *vi
 		conf.Log().Request(r).Error("failed to count currently online users", "error", err)
 	}
 
-	sharedVm := view.NewSharedViewModel(h.config, nil)
+	sharedVm := view.NewSharedViewModel(h.config, nil).WithLang(i18n.FromRequest(r))
 	sharedVm.LeaderboardEnabled = sharedVm.LeaderboardEnabled && !h.config.App.LeaderboardRequireAuth // logged in users will never actually see the home route's view
 	vm := &view.HomeViewModel{
 		SharedViewModel: sharedVm,

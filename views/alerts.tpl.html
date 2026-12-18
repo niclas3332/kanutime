@@ -1,13 +1,13 @@
 {{ if .Error }}
 <div class="flex justify-center w-full">
-    <div class="p-4 font-semibold text-white text-sm bg-red-500 rounded mt-16 shadow grow max-w-lg">
-        Error: {{ .Messages.Error | capitalize }}
+    <div role="alert" class="p-4 font-semibold text-foreground text-sm bg-card border border-danger rounded-2xl mt-16 grow max-w-lg">
+        {{ t .Lang "Error" }}: {{ msg .Lang .Messages.Error }}
     </div>
 </div>
 {{ else if .Success }}
     <div class="flex justify-center w-full">
-        <div class="p-4 font-semibold text-white text-sm bg-green-500 rounded mt-16 shadow grow max-w-lg">
-            {{ .Messages.Success | capitalize }}
+        <div role="status" class="p-4 font-semibold text-foreground text-sm bg-card border border-up rounded-2xl mt-16 grow max-w-lg">
+            {{ msg .Lang .Messages.Success }}
         </div>
     </div>
 {{ end }}

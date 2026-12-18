@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ .Lang }}">
 
 {{ template "head.tpl.html" . }}
 
@@ -8,11 +8,11 @@
 {{ template "header.tpl.html" . }}
 
 <main class="mt-10 grow flex w-full">
-    <div class="grow max-w-4xl flex flex-col">
-        <h1 class="h1">Imprint & Data Privacy</h1>
-        <p>
+    <div class="grow max-w-4xl flex flex-col min-w-0 text-secondary">
+        <h1 class="h1 mb-4">{{ t .Lang "Imprint & Data Privacy" }}</h1>
+        <div class="break-words">
             {{ htmlSafe .HtmlText }}
-        </p>
+        </div>
     </div>
 </main>
 

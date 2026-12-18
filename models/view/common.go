@@ -2,6 +2,7 @@ package view
 
 import (
 	conf "github.com/muety/wakapi/config"
+	"github.com/muety/wakapi/i18n"
 	"github.com/muety/wakapi/models"
 )
 
@@ -19,6 +20,8 @@ type SharedViewModel struct {
 	Messages
 	LeaderboardEnabled bool
 	InvitesEnabled     bool
+	// Lang is the language the page is rendered in, see i18n.FromRequest.
+	Lang i18n.Lang
 }
 
 type SharedLoggedInViewModel struct {
@@ -35,6 +38,13 @@ func NewSharedViewModel(c *conf.Config, messages *Messages) SharedViewModel {
 		vm.Messages = *messages
 	}
 	return vm
+}
+
+// WithLang sets the page language. It returns the model so a constructor call can stay
+// one expression.
+func (m SharedViewModel) WithLang(lang i18n.Lang) SharedViewModel {
+	m.Lang = lang
+	return m
 }
 
 func (m *Messages) SetError(message string) {
