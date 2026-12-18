@@ -263,7 +263,7 @@ func main() {
 	uiGoalsHandler := uiRoutes.NewGoalsHandler(goalService, summaryService, heartbeatService)
 	uiCalendarHandler := uiRoutes.NewCalendarHandler(goalService, summaryService, heartbeatService)
 	uiSessionsHandler := uiRoutes.NewSessionsHandler(durationService, aliasService, heartbeatService, projectLabelService)
-	uiGitHubHandler := uiRoutes.NewGitHubHandler(githubService, durationService, aliasService)
+	uiGitHubHandler := uiRoutes.NewGitHubHandler(githubService, durationService, aliasService, heartbeatService)
 	// One renderer for the owner's preview and the public urls, so both share a cache
 	// and the preview is exactly what the world sees.
 	shareRenderer := uiRoutes.NewShareRenderer(summaryService, aiStatsService, heartbeatService, brandingService)

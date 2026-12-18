@@ -18,7 +18,7 @@ import (
 func TestGitHub_WithoutSecretsKeySettingsSayWhy(t *testing.T) {
 	ghMock := new(mocks.GitHubServiceMock)
 	ghMock.On("KeyStatus").Return(config.SecretsKeyMissing)
-	sut := NewGitHubHandler(ghMock, nil, nil)
+	sut := NewGitHubHandler(ghMock, nil, nil, nil)
 
 	rec := httptest.NewRecorder()
 	sut.Get(rec, newRequest("/api/ui/github", testUser()))
@@ -37,7 +37,7 @@ func TestGitHub_StateNeverContainsTheToken(t *testing.T) {
 	ghMock.On("KeyStatus").Return(config.SecretsKeyOK)
 	ghMock.On("GetConnection", "alice").Return(&models.GitHubConnection{UserID: "alice", Login: "octo", TokenSealed: "SEALED-TOKEN", Status: models.GitHubStatusOK}, nil)
 	ghMock.On("GetRepos", "alice").Return([]*models.GitHubRepo{{ID: 1, FullName: "octo/kanutime", CommitsETag: "W/etag"}}, nil)
-	sut := NewGitHubHandler(ghMock, nil, nil)
+	sut := NewGitHubHandler(ghMock, nil, nil, nil)
 
 	rec := httptest.NewRecorder()
 	sut.Get(rec, newRequest("/api/ui/github", testUser()))
@@ -59,7 +59,7 @@ func TestGitHub_ConnectAnswersWithoutTheToken(t *testing.T) {
 	ghMock.On("KeyStatus").Return(config.SecretsKeyOK)
 	ghMock.On("GetConnection", "alice").Return(&models.GitHubConnection{UserID: "alice", Login: "octo", TokenSealed: "SEALED", Status: models.GitHubStatusOK}, nil)
 	ghMock.On("GetRepos", "alice").Return([]*models.GitHubRepo{}, nil)
-	sut := NewGitHubHandler(ghMock, nil, nil)
+	sut := NewGitHubHandler(ghMock, nil, nil, nil)
 
 	rec := httptest.NewRecorder()
 	sut.Connect(rec, jsonRequest(http.MethodPut, "/api/ui/github/token", `{"token":"github_pat_x"}`, testUser()))
@@ -78,7 +78,7 @@ func TestGitHub_ConnectErrors(t *testing.T) {
 	for err, status := range cases {
 		ghMock := new(mocks.GitHubServiceMock)
 		ghMock.On("Connect", "alice", "t").Return(nil, err)
-		sut := NewGitHubHandler(ghMock, nil, nil)
+		sut := NewGitHubHandler(ghMock, nil, nil, nil)
 
 		rec := httptest.NewRecorder()
 		sut.Connect(rec, jsonRequest(http.MethodPut, "/api/ui/github/token", `{"token":"t"}`, testUser()))
@@ -90,7 +90,7 @@ func TestGitHub_ConnectErrors(t *testing.T) {
 func TestGitHub_SetReposRejectsReposTheTokenCannotSee(t *testing.T) {
 	ghMock := new(mocks.GitHubServiceMock)
 	ghMock.On("SetRepos", "alice", []models.GitHubRepoSelection{{GitHubID: 5, Project: "kanu"}}).Return(nil, services.ErrGitHubUnknownRepo)
-	sut := NewGitHubHandler(ghMock, nil, nil)
+	sut := NewGitHubHandler(ghMock, nil, nil, nil)
 
 	rec := httptest.NewRecorder()
 	sut.SetRepos(rec, jsonRequest(http.MethodPut, "/api/ui/github/repos", `{"repos":[{"github_id":5,"project":"kanu"}]}`, testUser()))
@@ -101,7 +101,7 @@ func TestGitHub_SetReposRejectsReposTheTokenCannotSee(t *testing.T) {
 func TestGitHub_StatsWhenNotConnected(t *testing.T) {
 	ghMock := new(mocks.GitHubServiceMock)
 	ghMock.On("GetConnection", "alice").Return(nil, nil)
-	sut := NewGitHubHandler(ghMock, nil, nil)
+	sut := NewGitHubHandler(ghMock, nil, nil, nil)
 
 	rec := httptest.NewRecorder()
 	sut.GetStats(rec, newRequest("/api/ui/github/stats?from=2026-12-01&to=2026-12-03", testUser()))
@@ -149,7 +149,7 @@ func TestGitHub_StatsCombineCommitsWithCodingTime(t *testing.T) {
 	aliasMock.On("GetAliasOrDefault", "alice", models.SummaryProject, "kanu").Return("kanu", nil)
 	aliasMock.On("GetAliasOrDefault", "alice", models.SummaryProject, "notes").Return("notes", nil)
 
-	sut := NewGitHubHandler(ghMock, durationMock, aliasMock)
+	sut := NewGitHubHandler(ghMock, durationMock, aliasMock, nil)
 	rec := httptest.NewRecorder()
 	sut.GetStats(rec, newRequest("/api/ui/github/stats?from=2026-12-01&to=2026-12-03", user))
 

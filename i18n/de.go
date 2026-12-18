@@ -166,6 +166,7 @@ var de = map[string]string{
 	"failed to load calendar":                                           "Der Kalender konnte nicht geladen werden.",
 	"failed to load goals":                                              "Die Ziele konnten nicht geladen werden.",
 	"the range must cover 1 to 42 days":                                 "Der Zeitraum muss 1 bis 42 Tage umfassen.",
+	"the range is too long: at most 10 years":                           "Der Zeitraum ist zu lang: höchstens 10 Jahre.",
 	"GitHub could not be reached":                                       "GitHub ist nicht erreichbar.",
 	"Sync started.":                                                     "Abgleich gestartet.",
 	"failed to disconnect GitHub":                                       "GitHub konnte nicht getrennt werden.",

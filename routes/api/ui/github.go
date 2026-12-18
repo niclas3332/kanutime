@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duke-git/lancet/v2/datetime"
 	"github.com/go-chi/chi/v5"
 
 	conf "github.com/muety/wakapi/config"
@@ -25,13 +26,14 @@ const (
 )
 
 type GitHubHandler struct {
-	githubSrvc   services.IGitHubService
-	durationSrvc services.IDurationService
-	aliasSrvc    services.IAliasService
+	githubSrvc    services.IGitHubService
+	durationSrvc  services.IDurationService
+	aliasSrvc     services.IAliasService
+	heartbeatSrvc services.IHeartbeatService
 }
 
-func NewGitHubHandler(githubService services.IGitHubService, durationService services.IDurationService, aliasService services.IAliasService) *GitHubHandler {
-	return &GitHubHandler{githubSrvc: githubService, durationSrvc: durationService, aliasSrvc: aliasService}
+func NewGitHubHandler(githubService services.IGitHubService, durationService services.IDurationService, aliasService services.IAliasService, heartbeatService services.IHeartbeatService) *GitHubHandler {
+	return &GitHubHandler{githubSrvc: githubService, durationSrvc: durationService, aliasSrvc: aliasService, heartbeatSrvc: heartbeatService}
 }
 
 func (h *GitHubHandler) RegisterRoutes(router chi.Router) {
@@ -335,6 +337,26 @@ func (h *GitHubHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	from, to := params.From, params.To
+
+	// The days start with the first heartbeat: "all time" resolves to the unix epoch, and
+	// every day before the account existed would be one more pass over all spans and
+	// commits. The queries keep from, so commits older than the first heartbeat still
+	// count in the totals.
+	dailyFrom, noData := from, false
+	if h.heartbeatSrvc != nil {
+		if first, err := h.heartbeatSrvc.GetFirstByUser(user); err == nil {
+			noData = first.IsZero()
+			if firstDay := datetime.BeginOfDay(first.In(user.TZ())); !noData && firstDay.After(from) {
+				dailyFrom = firstDay
+			}
+		}
+	}
+	dailyFrom, to, ok = boundRange(user, dailyFrom, to, noData)
+	if !ok {
+		respondRangeTooLong(w, r)
+		return
+	}
+
 	response := &githubStatsResponse{
 		From:         from,
 		To:           to,
@@ -434,7 +456,7 @@ func (h *GitHubHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 	commitTimes := models.TimePerCommit(commits, projectOf, previous, spans, githubCommitWindowMax)
 
 	fillCommitTotals(response, commitTimes, reposById)
-	fillDaily(response, user, from, to, spans, commits, linked)
+	fillDaily(response, user, dailyFrom, to, spans, commits, linked)
 	fillUncommitted(response, from, to, spans, commits, previous, linked, projectOf)
 	fillUnlinked(response, from, to, spans, linked)
 	fillPullRequests(response, pulls, reposById, from, to)
