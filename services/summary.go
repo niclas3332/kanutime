@@ -169,7 +169,8 @@ func (srv *SummaryService) Retrieve(from, to time.Time, user *models.User, filte
 	// Filtered summaries or summaries at alternative timeouts are not persisted currently
 	// Special case: if (a) filters apply to only one entity type and (b) we're only interested in the summary items of that particular entity type,
 	// we can still fetch the persisted summary and drop all irrelevant parts from it
-	requiresFiltering := filters != nil && !filters.IsEmpty() && (filters.CountDistinctTypes() > 1 || !filters.SelectFilteredOnly)
+	// (c) persisted summaries hold that entity type at all - they carry no branches and no files
+	requiresFiltering := filters != nil && !filters.IsEmpty() && (filters.CountDistinctTypes() > 1 || !filters.SelectFilteredOnly || !slice.Contain(models.PersistedSummaryTypes(), filters.OneOrEmpty().Entity))
 	mustRecompute := requiresFiltering || requestedTimeout != user.HeartbeatsTimeout()
 
 	if !mustRecompute {
@@ -228,9 +229,13 @@ func (srv *SummaryService) Summarize(from, to time.Time, user *models.User, filt
 		return nil, err
 	}
 
+	// Branches and files are broken down for project details, and whenever they are
+	// filtered by, so that a total of only the filtered branch or file can be read off.
 	types := models.PersistedSummaryTypes()
-	if filters != nil && filters.IsProjectDetails() {
+	if filters != nil && (filters.IsProjectDetails() || filters.Branch.Exists()) {
 		types = append(types, models.SummaryBranch)
+	}
+	if filters != nil && (filters.IsProjectDetails() || filters.Entity.Exists()) {
 		types = append(types, models.SummaryEntity)
 	}
 
