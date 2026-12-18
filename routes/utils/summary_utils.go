@@ -143,15 +143,18 @@ func BuildHourlyBreakdown(ds services.IDurationService, as services.IAliasServic
 		return result, err
 	}
 
-	if len(durations) > HourlyBreakdownMaxDurations {
+	// Adjacent segments of a project are merged first; the limit applies to the merged
+	// blocks (upstream f0e7cbd8, muety/wakapi#952).
+	items := view.NewHourlyBreakdownViewModel(view.NewHourlyBreakdownItems(durations, func(t uint8, k string) string {
+		s, _ := as.GetAliasOrDefault(params.User.ID, t, k)
+		return s
+	}))
+	if items.NumItems() > HourlyBreakdownMaxDurations {
 		result.Truncated = true
 		return result, nil
 	}
 
-	result.Items = view.NewHourlyBreakdownViewModel(view.NewHourlyBreakdownItems(durations, func(t uint8, k string) string {
-		s, _ := as.GetAliasOrDefault(params.User.ID, t, k)
-		return s
-	}))
+	result.Items = items
 	return result, nil
 }
 

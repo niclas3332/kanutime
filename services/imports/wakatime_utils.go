@@ -1,8 +1,8 @@
 package imports
 
 import (
-	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -13,9 +13,11 @@ import (
 	"github.com/muety/wakapi/utils"
 )
 
+var ErrWakatimeAuth = errors.New("wakatime authorization failed")
+
 // https://wakatime.com/api/v1/users/current/machine_names
 // https://pastr.de/p/v58cv0xrupp3zvyyv8o6973j
-func fetchMachineNames(baseUrl, apiKey string) (map[string]*wakatime.MachineEntry, error) {
+func fetchMachineNames(baseUrl, authHeader string) (map[string]*wakatime.MachineEntry, error) {
 	httpClient := &http.Client{Timeout: 10 * time.Second}
 
 	machines := make(map[string]*wakatime.MachineEntry)
@@ -23,12 +25,12 @@ func fetchMachineNames(baseUrl, apiKey string) (map[string]*wakatime.MachineEntr
 	for page := 1; ; page++ {
 		url := fmt.Sprintf("%s%s?page=%d", baseUrl, config.WakatimeApiMachineNamesUrl, page)
 		req, err := http.NewRequest(http.MethodGet, url, nil)
-		req.Header.Set("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(apiKey))))
 		if err != nil {
 			return nil, err
 		}
+		req.Header.Set("Authorization", authHeader)
 
-		res, err := httpClient.Do(req)
+		res, err := raiseForStatus(httpClient.Do(req))
 		if err != nil {
 			return nil, err
 		}
@@ -43,7 +45,7 @@ func fetchMachineNames(baseUrl, apiKey string) (map[string]*wakatime.MachineEntr
 			machines[ma.Id] = ma
 		}
 
-		if page == machineData.TotalPages {
+		if page >= machineData.TotalPages {
 			break
 		}
 	}
@@ -53,7 +55,7 @@ func fetchMachineNames(baseUrl, apiKey string) (map[string]*wakatime.MachineEntr
 
 // https://wakatime.com/api/v1/users/current/user_agents
 // https://pastr.de/p/05k5do8q108k94lic4lfl3pc
-func fetchUserAgents(baseUrl, apiKey string) (map[string]*wakatime.UserAgentEntry, error) {
+func fetchUserAgents(baseUrl, authHeader string) (map[string]*wakatime.UserAgentEntry, error) {
 	httpClient := &http.Client{Timeout: 10 * time.Second}
 
 	userAgents := make(map[string]*wakatime.UserAgentEntry)
@@ -61,12 +63,12 @@ func fetchUserAgents(baseUrl, apiKey string) (map[string]*wakatime.UserAgentEntr
 	for page := 1; ; page++ {
 		url := fmt.Sprintf("%s%s?page=%d", baseUrl, config.WakatimeApiUserAgentsUrl, page)
 		req, err := http.NewRequest(http.MethodGet, url, nil)
-		req.Header.Set("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(apiKey))))
 		if err != nil {
 			return nil, err
 		}
+		req.Header.Set("Authorization", authHeader)
 
-		res, err := httpClient.Do(req)
+		res, err := raiseForStatus(httpClient.Do(req))
 		if err != nil {
 			return nil, err
 		}
@@ -81,7 +83,7 @@ func fetchUserAgents(baseUrl, apiKey string) (map[string]*wakatime.UserAgentEntr
 			userAgents[ua.Id] = ua
 		}
 
-		if page == userAgentsData.TotalPages {
+		if page >= userAgentsData.TotalPages {
 			break
 		}
 	}
@@ -153,4 +155,13 @@ func mapHeartbeat(
 		AIPromptLength:      entry.AIPromptLength,
 		HumanLineChanges:    entry.HumanLineChanges,
 	}).Hashed()
+}
+
+// raiseForStatus behaves like utils.RaiseForStatus, but additionally classifies 401 and 403 responses as ErrWakatimeAuth
+func raiseForStatus(res *http.Response, err error) (*http.Response, error) {
+	res, err = utils.RaiseForStatus(res, err)
+	if err != nil && res != nil && (res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden) {
+		return res, fmt.Errorf("%w: %v", ErrWakatimeAuth, err)
+	}
+	return res, err
 }

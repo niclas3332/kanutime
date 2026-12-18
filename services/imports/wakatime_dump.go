@@ -2,10 +2,8 @@ package imports
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -24,14 +22,14 @@ import (
 // data example: https://github.com/muety/wakapi/issues/323#issuecomment-1627467052
 
 type WakatimeDumpImporter struct {
-	apiKey     string
+	authHeader string
 	httpClient *http.Client
 	queue      *artifex.Dispatcher
 }
 
-func NewWakatimeDumpImporter(apiKey string) *WakatimeDumpImporter {
+func NewWakatimeDumpImporter(authHeader string) *WakatimeDumpImporter {
 	return &WakatimeDumpImporter{
-		apiKey: apiKey,
+		authHeader: authHeader,
 		httpClient: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			return routeutils.ValidateWakatimeUrl(req.URL.String())
 		}},
@@ -45,7 +43,7 @@ func (w *WakatimeDumpImporter) Import(user *models.User, minFrom time.Time, maxT
 
 	url := config.WakatimeApiUrl + config.WakatimeApiDataDumpUrl // this importer only works with wakatime currently, so no point in using user's custom wakatime api url
 	req, _ := http.NewRequest(http.MethodPost, url, bytes.NewBuffer([]byte(`{ "type": "heartbeats", "email_when_finished": false }`)))
-	res, err := utils.RaiseForStatus((&http.Client{Timeout: 10 * time.Second}).Do(w.withHeaders(req)))
+	res, err := raiseForStatus((&http.Client{Timeout: 10 * time.Second}).Do(w.withHeaders(req)))
 
 	if err != nil && res != nil && res.StatusCode == http.StatusBadRequest {
 		var datadumpError wakatime.DataDumpResultErrorModel
@@ -54,7 +52,7 @@ func (w *WakatimeDumpImporter) Import(user *models.User, minFrom time.Time, maxT
 		}
 		// in case of this error message, a dump had already been requested before and can simply be downloaded now
 		// -> just keep going as usual (kick off poll loop), otherwise yield error
-		if datadumpError.Error == "Wait for your current export to expire before creating another." {
+		if datadumpError.Error == "Wait for your current export to finish before creating another." {
 			slog.Info("failed to request new dump, because other non-expired dump already existing, using that one")
 		} else {
 			return nil, err
@@ -69,7 +67,7 @@ func (w *WakatimeDumpImporter) Import(user *models.User, minFrom time.Time, maxT
 	// callbacks
 	checkDumpAvailable := func(user *models.User) (bool, *wakatime.DataDumpData, error) {
 		req, _ := http.NewRequest(http.MethodGet, url, nil)
-		res, err := utils.RaiseForStatus((&http.Client{Timeout: 10 * time.Second}).Do(w.withHeaders(req)))
+		res, err := raiseForStatus((&http.Client{Timeout: 10 * time.Second}).Do(w.withHeaders(req)))
 		if err != nil {
 			return false, nil, err
 		}
@@ -118,12 +116,12 @@ func (w *WakatimeDumpImporter) Import(user *models.User, minFrom time.Time, maxT
 
 		// fetch user agents and machine names
 		var userAgents map[string]*wakatime.UserAgentEntry
-		if userAgents, err = fetchUserAgents(config.WakatimeApiUrl, w.apiKey); err != nil {
+		if userAgents, err = fetchUserAgents(config.WakatimeApiUrl, w.authHeader); err != nil {
 			config.Log().Error("failed to fetch user agents while importing wakatime heartbeats", "userID", user.ID, "error", err)
 			return
 		}
 		var machinesNames map[string]*wakatime.MachineEntry
-		if machinesNames, err = fetchMachineNames(config.WakatimeApiUrl, w.apiKey); err != nil {
+		if machinesNames, err = fetchMachineNames(config.WakatimeApiUrl, w.authHeader); err != nil {
 			config.Log().Error("failed to fetch machine names while importing wakatime heartbeats", "userID", user.ID, "error", err)
 			return
 		}
@@ -160,7 +158,7 @@ func (w *WakatimeDumpImporter) ImportAll(user *models.User) (<-chan *models.Hear
 }
 
 func (w *WakatimeDumpImporter) withHeaders(req *http.Request) *http.Request {
-	req.Header.Set("Authorization", fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(w.apiKey))))
+	req.Header.Set("Authorization", w.authHeader)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 

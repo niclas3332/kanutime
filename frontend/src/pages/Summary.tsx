@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import {
   useAIOverview,
@@ -205,6 +205,16 @@ export function SummaryPage() {
       </div>
 
       <FilterBar filters={summaryQuery.data?.available_filters} />
+
+      {/* Upstream shows this on the dashboard: WakaTime deprecated the API key connection. */}
+      {bootstrap?.user.wakatime_api_key_deprecated && (
+        <p role="status" className="rounded-lg border border-accent/60 bg-ink-850 px-4 py-3 text-sm text-fg">
+          {t('wakatimeOAuth.deprecatedDashboard')}{' '}
+          <Link to="/settings?tab=integrations" className="text-accent hover:text-fg">
+            {t('wakatimeOAuth.deprecatedLink')}
+          </Link>
+        </p>
+      )}
 
       {projectFilter && summary && bootstrap && (
         <ProjectHeader project={projectFilter} userId={bootstrap.user.id} seconds={total} link="page" />

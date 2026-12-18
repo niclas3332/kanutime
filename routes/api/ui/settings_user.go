@@ -12,6 +12,7 @@ import (
 	"github.com/muety/wakapi/helpers"
 	"github.com/muety/wakapi/models"
 	"github.com/muety/wakapi/models/types"
+	routeutils "github.com/muety/wakapi/routes/utils"
 	"github.com/muety/wakapi/utils"
 )
 
@@ -145,6 +146,17 @@ func (h *SettingsHandler) ChangePassword(w http.ResponseWriter, r *http.Request)
 		conf.Log().Request(r).Error("failed to change password", "userID", user.ID, "error", err)
 		respondError(w, r, http.StatusInternalServerError, conf.ErrInternalServerError)
 		return
+	}
+
+	// The login cookie is bound to the password hash (muety/wakapi#1020), so the new
+	// password ends every session opened with the old one. This session continues
+	// with a cookie for the new hash; a request without a login cookie gets none.
+	if _, err := routeutils.ExtractCookieAuthData(r); err == nil {
+		if cookie, err := routeutils.CreateAuthCookie(user.ID, user.Password); err == nil {
+			http.SetCookie(w, cookie)
+		} else {
+			conf.Log().Request(r).Error("failed to renew login cookie after password change", "userID", user.ID, "error", err)
+		}
 	}
 
 	respondMessage(w, r, http.StatusOK, "Password changed.")

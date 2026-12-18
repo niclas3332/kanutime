@@ -35,6 +35,10 @@ func (m *LeaderboardServiceMock) ExistsAnyByUser(s string) (bool, error) {
 
 func (m *LeaderboardServiceMock) CountUsers(b bool) (int64, error) {
 	args := m.Called(b)
+	// fork tests return an int, upstream tests an int64
+	if n, ok := args.Get(0).(int64); ok {
+		return n, args.Error(1)
+	}
 	return int64(args.Int(0)), args.Error(1)
 }
 

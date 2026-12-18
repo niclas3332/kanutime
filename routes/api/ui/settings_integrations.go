@@ -2,11 +2,14 @@ package ui
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 	"uuid"
+
+	"github.com/leandro-lugaresi/hub"
 
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/helpers"
@@ -38,6 +41,13 @@ func (h *SettingsHandler) UpdateWakatimeIntegration(w http.ResponseWriter, r *ht
 	// Storing the default url would only be noise; empty means "wakatime.com".
 	if apiUrl == conf.WakatimeApiUrl || apiKey == "" {
 		apiUrl = ""
+	}
+
+	// Only one connection at a time: OAuth (official WakaTime) or an API key (another
+	// instance). Removing a key is always allowed.
+	if apiKey != "" && user.WakatimeAccessToken != "" {
+		respondError(w, r, http.StatusConflict, "you are connected to WakaTime via OAuth - disconnect it first")
+		return
 	}
 
 	// Only check credentials when the relay is being switched on. Re-checking on every
@@ -100,7 +110,7 @@ func (h *SettingsHandler) ImportWakatime(w http.ResponseWriter, r *http.Request)
 		respondError(w, r, http.StatusForbidden, "imports are disabled on this server")
 		return
 	}
-	if user.WakatimeApiKey == "" {
+	if user.WakaTimeAuthHeader() == "" {
 		respondError(w, r, http.StatusForbidden, "connect your WakaTime account first")
 		return
 	}
@@ -113,7 +123,8 @@ func (h *SettingsHandler) ImportWakatime(w http.ResponseWriter, r *http.Request)
 	kvKeyLastImport := fmt.Sprintf("%s_%s", conf.KeyLastImport, user.ID)
 	kvKeyLastImportSuccess := fmt.Sprintf("%s_%s", conf.KeyLastImportSuccess, user.ID)
 
-	importer := imports.NewWakatimeImporter(user.WakatimeApiKey, payload.UseLegacyImporter)
+	// Basic auth for an API key, Bearer for an OAuth token (upstream 3b6f6f01).
+	importer := imports.NewWakatimeImporter(user.WakaTimeAuthHeader(), payload.UseLegacyImporter)
 	if err := importer.Validate(user); err != nil {
 		respondError(w, r, http.StatusForbidden, fmt.Sprintf("cannot import: %v", err))
 		return
@@ -157,6 +168,15 @@ func (h *SettingsHandler) runWakatimeImport(user *models.User, importer *imports
 	}
 	if importError != nil {
 		conf.Log().Error("wakatime import failed", "userID", user.ID, "error", importError)
+
+		// WakaTime rejected the credentials: clear the connection and tell the user, so
+		// they can connect again (upstream 35845a3a)
+		if errors.Is(importError, imports.ErrWakatimeAuth) {
+			conf.EventBus().Publish(hub.Message{
+				Name:   conf.EventWakatimeFailure,
+				Fields: map[string]interface{}{conf.FieldUser: user, conf.FieldPayload: 1},
+			})
+		}
 		return
 	}
 

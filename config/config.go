@@ -47,14 +47,16 @@ const (
 	KeyInviteCode                   = "invite"
 	KeySharedData                   = "shared_data"
 
-	CookieKeySession              = "wakapi_session"
-	CookieKeyAuth                 = "wakapi_auth"
-	CookieKeyOidcIdToken          = "oidc_id_token"
-	CookieKeyOidcRefreshToken     = "oidc_refresh_token"
-	CookieKeyOidcProvider         = "oidc_provider"
-	SessionValueOidcState         = "oidc_state"
-	SessionValueWebAuthn          = "webauthn_session"
-	SessionValueWebAuthnExpiresAt = "webauthn_session_expires_at"
+	CookieKeySession               = "wakapi_session"
+	CookieKeyAuth                  = "wakapi_auth"
+	CookieKeyOidcIdToken           = "oidc_id_token"
+	CookieKeyOidcRefreshToken      = "oidc_refresh_token"
+	CookieKeyOidcProvider          = "oidc_provider"
+	SessionValueOidcState          = "oidc_state"
+	SessionValueOidcVerifier       = "oidc_verifier"
+	SessionValueWakatimeOauthState = "wakatime_oauth_state"
+	SessionValueWebAuthn           = "webauthn_session"
+	SessionValueWebAuthnExpiresAt  = "webauthn_session_expires_at"
 
 	SimpleDateFormat     = "2006-01-02"
 	SimpleDateTimeFormat = "2006-01-02 15:04:05"
@@ -75,6 +77,20 @@ const (
 	WakatimeApiMachineNamesUrl   = "/users/current/machine_names"
 	WakatimeApiDataDumpUrl       = "/users/current/data_dumps"
 )
+
+var (
+	// https://wakatime.com/developers/#authentication
+	// little hack: these are vars instead of consts so we can override them in tests
+	WakatimeOAuthAuthUrl   = "https://wakatime.com/oauth/authorize"
+	WakatimeOAuthTokenUrl  = "https://wakatime.com/oauth/token"
+	WakatimeOAuthRevokeUrl = "https://wakatime.com/oauth/revoke"
+)
+
+// Scopes requested by Wakapi when connecting to WakaTime via OAuth 2 (see https://wakatime.com/developers/#authentication).
+// read_heartbeats is required for importing data from WakaTime (data dumps and heartbeats endpoints),
+// read_stats for resolving user agents and machine names while importing,
+// write_heartbeats for relaying heartbeats to WakaTime and email for identifying the connected account
+var WakatimeOAuthScopes = []string{"read_heartbeats", "read_stats", "write_heartbeats", "email"}
 
 const (
 	MailProviderSmtp = "smtp"
@@ -116,7 +132,9 @@ type appConfig struct {
 	ImportBackoffMin          int                          `yaml:"import_backoff_min" default:"5" env:"WAKAPI_IMPORT_BACKOFF_MIN"`
 	ImportMaxRate             int                          `yaml:"import_max_rate" default:"24" env:"WAKAPI_IMPORT_MAX_RATE"` // at max one successful import every x hours
 	ImportBatchSize           int                          `yaml:"import_batch_size" default:"50" env:"WAKAPI_IMPORT_BATCH_SIZE"`
-	ImportHostsWhitelist      []string                     `yaml:"import_hosts_whitelist"` // or WAKAPI_IMPORT_HOSTS_WHITELIST (read manually during load)
+	ImportHostsWhitelist      []string                     `yaml:"import_hosts_whitelist"`                                     // or WAKAPI_IMPORT_HOSTS_WHITELIST (read manually during load)
+	WakatimeClientId          string                       `yaml:"wakatime_client_id" env:"WAKAPI_WAKATIME_CLIENT_ID"`         // OAuth 2 client id for the WakaTime API integration, obtained from https://wakatime.com/apps (leave empty to disable)
+	WakatimeClientSecret      string                       `yaml:"wakatime_client_secret" env:"WAKAPI_WAKATIME_CLIENT_SECRET"` // OAuth 2 client secret for the WakaTime API integration
 	InactiveDays              int                          `yaml:"inactive_days" default:"7" env:"WAKAPI_INACTIVE_DAYS"`
 	HeartbeatMaxAge           string                       `yaml:"heartbeat_max_age" default:"168h" env:"WAKAPI_HEARTBEAT_MAX_AGE"`
 	CountCacheTTLMin          int                          `yaml:"count_cache_ttl_min" default:"30" env:"WAKAPI_COUNT_CACHE_TTL_MIN"`
@@ -264,6 +282,12 @@ type SMTPMailConfig struct {
 	SkipVerify bool   `env:"WAKAPI_MAIL_SMTP_SKIP_VERIFY"`
 }
 
+const (
+	OidcPkceAuto   = "auto"   // use PKCE only if provider advertises support for the S256 code challenge method in its discovery document
+	OidcPkceAlways = "always" // always enforce PKCE
+	OidcPkceNever  = "never"  // never use PKCE (see https://kanidm.github.io/kanidm/stable/frequently_asked_questions.html?highlight=pkce#why-is-disabling-pkce-considered-insecure for discussion)
+)
+
 type oidcProviderConfig struct {
 	// for environment variables format, see renameEnvVars() down below
 	Name          string   `yaml:"name"`
@@ -273,6 +297,7 @@ type oidcProviderConfig struct {
 	Endpoint      string   `yaml:"endpoint"`       // base url from which auto-discovery (.well-known/openid-configuration) can be found
 	UsernameClaim string   `yaml:"username_claim"` // optional: claim to use as username (default: preferred_username -> nickname -> sub)
 	Scopes        []string `yaml:"scopes"`         // optional: additional scopes beyond openid, profile, email
+	PKCE          string   `yaml:"pkce"`           // optional: whether to use PKCE (RFC 7636), one of ['auto', 'always', 'never'] (default: auto)
 }
 
 type Config struct {
@@ -314,6 +339,12 @@ func (c *oidcProviderConfig) Validate() error {
 	}
 	if !endpointPattern.MatchString(c.Endpoint) {
 		return fmt.Errorf("provider '%s' is missing endpoint", c.Name)
+	}
+	if c.PKCE != "" {
+		c.PKCE = strings.ToLower(c.PKCE)
+		if c.PKCE != OidcPkceAuto && c.PKCE != OidcPkceAlways && c.PKCE != OidcPkceNever {
+			return fmt.Errorf("provider '%s' has invalid pkce value '%s', must be one of ['%s', '%s', '%s']", c.Name, c.PKCE, OidcPkceAuto, OidcPkceAlways, OidcPkceNever)
+		}
 	}
 	return nil
 }

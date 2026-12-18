@@ -2,9 +2,11 @@ package models
 
 import (
 	"crypto/md5"
+	"encoding/base64"
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dchest/captcha"
@@ -27,26 +29,30 @@ func init() {
 }
 
 type User struct {
-	ID                     string                `json:"id" gorm:"primary_key"`
-	ApiKey                 string                `json:"api_key" gorm:"unique; default:NULL"`
-	Email                  string                `json:"email" gorm:"uniqueIndex:idx_user_email;size:255;default:null"`
-	Location               string                `json:"location"`
-	StartOfWeek            int                   `json:"start_of_week" gorm:"default:1"`
-	Password               string                `json:"-"`
-	CreatedAt              CustomTime            `swaggertype:"string" format:"date" example:"2006-01-02 15:04:05.000"` // filled by gorm, see https://gorm.io/docs/conventions.html#CreatedAt
-	LastLoggedInAt         CustomTime            `swaggertype:"string" format:"date" example:"2006-01-02 15:04:05.000"` // not filled by gorm
-	ShareDataMaxDays       int                   `json:"-"`
-	ShareEditors           bool                  `json:"-" gorm:"default:false; type:bool"`
-	ShareLanguages         bool                  `json:"-" gorm:"default:false; type:bool"`
-	ShareProjects          bool                  `json:"-" gorm:"default:false; type:bool"`
-	ShareOSs               bool                  `json:"-" gorm:"default:false; type:bool; column:share_oss"`
-	ShareMachines          bool                  `json:"-" gorm:"default:false; type:bool"`
-	ShareLabels            bool                  `json:"-" gorm:"default:false; type:bool"`
-	ShareActivityChart     bool                  `json:"-" gorm:"default:false; type:bool"`
-	IsAdmin                bool                  `json:"-" gorm:"default:false; type:bool"`
-	HasData                bool                  `json:"-" gorm:"default:false; type:bool"`
-	WakatimeApiKey         string                `json:"-"` // for relay middleware and imports
-	WakatimeApiUrl         string                `json:"-"` // for relay middleware and imports
+	ID                  string     `json:"id" gorm:"primary_key"`
+	ApiKey              string     `json:"api_key" gorm:"unique; default:NULL"`
+	Email               string     `json:"email" gorm:"uniqueIndex:idx_user_email;size:255;default:null"`
+	Location            string     `json:"location"`
+	StartOfWeek         int        `json:"start_of_week" gorm:"default:1"`
+	Password            string     `json:"-"`
+	CreatedAt           CustomTime `swaggertype:"string" format:"date" example:"2006-01-02 15:04:05.000"` // filled by gorm, see https://gorm.io/docs/conventions.html#CreatedAt
+	LastLoggedInAt      CustomTime `swaggertype:"string" format:"date" example:"2006-01-02 15:04:05.000"` // not filled by gorm
+	ShareDataMaxDays    int        `json:"-"`
+	ShareEditors        bool       `json:"-" gorm:"default:false; type:bool"`
+	ShareLanguages      bool       `json:"-" gorm:"default:false; type:bool"`
+	ShareProjects       bool       `json:"-" gorm:"default:false; type:bool"`
+	ShareOSs            bool       `json:"-" gorm:"default:false; type:bool; column:share_oss"`
+	ShareMachines       bool       `json:"-" gorm:"default:false; type:bool"`
+	ShareLabels         bool       `json:"-" gorm:"default:false; type:bool"`
+	ShareActivityChart  bool       `json:"-" gorm:"default:false; type:bool"`
+	IsAdmin             bool       `json:"-" gorm:"default:false; type:bool"`
+	HasData             bool       `json:"-" gorm:"default:false; type:bool"`
+	WakatimeApiKey      string     `json:"-"` // for relay middleware and imports
+	WakatimeApiUrl      string     `json:"-"` // for relay middleware and imports
+	WakatimeAccessToken string     `json:"-"` // OAuth 2 access token for the WakaTime API, see https://github.com/muety/wakapi/issues/94
+	// refresh token is never actually used, because wakatime documents a token lifetime of 100 years (clamped to int32 max value by the library), see https://wakatime.com/developers/#authentication
+	// if this changes in the future, we might want to implement some background token renewal routine
+	WakatimeRefreshToken   string                `json:"-"`
 	ResetToken             string                `json:"-"`
 	UnsubscribeToken       string                `json:"-"`
 	ReportsWeekly          bool                  `json:"-" gorm:"default:false; type:bool"`
@@ -141,14 +147,20 @@ func (u *User) Identity() string {
 	return u.ID
 }
 
+var tzCache sync.Map // see https://github.com/muety/wakapi/issues/1018).
+
 func (u *User) TZ() *time.Location {
 	if u.Location == "" {
 		u.Location = "Local"
+	}
+	if cached, ok := tzCache.Load(u.Location); ok {
+		return cached.(*time.Location)
 	}
 	tz, err := time.LoadLocation(u.Location)
 	if err != nil {
 		return time.Local
 	}
+	tzCache.Store(u.Location, tz)
 	return tz
 }
 
@@ -196,6 +208,16 @@ func (u *User) WakaTimeURL(fallback string) string {
 		return strings.TrimSuffix(u.WakatimeApiUrl, "/")
 	}
 	return fallback
+}
+
+func (u *User) WakaTimeAuthHeader() string {
+	if u.WakatimeApiKey != "" {
+		return fmt.Sprintf("Basic %s", base64.StdEncoding.EncodeToString([]byte(u.WakatimeApiKey)))
+	}
+	if u.WakatimeAccessToken != "" {
+		return fmt.Sprintf("Bearer %s", u.WakatimeAccessToken)
+	}
+	return ""
 }
 
 // HasActiveSubscription returns true if subscriptions are enabled on the server and the user has got one

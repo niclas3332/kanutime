@@ -69,6 +69,12 @@ type leaderboardResponse struct {
 // there may be no principal.
 func (h *LeaderboardHandler) Get(w http.ResponseWriter, r *http.Request) {
 	user := middlewares.GetPrincipal(r)
+	// main.go makes the login optional here only for a public leaderboard; checking it
+	// again keeps a wiring mistake from opening it (muety/wakapi#1023).
+	if user == nil && h.config.App.LeaderboardRequireAuth {
+		respondError(w, r, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 	byParam := strings.ToLower(r.URL.Query().Get("by"))
 	keyParam := strings.ToLower(r.URL.Query().Get("key"))
 	pageParams := utils.ParsePageParamsWithDefault(r, 1, leaderboardDefaultPageSize)

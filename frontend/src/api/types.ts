@@ -158,7 +158,11 @@ export type User = {
   readme_stats_base_url: string
   sharing: Sharing
   wakatime_connected: boolean
+  /** How the WakaTime relay is connected: OAuth (official WakaTime), an API key (another wakapi), or not at all. */
+  wakatime_connection: '' | 'api_key' | 'oauth'
   wakatime_api_url: string
+  /** An API key connection to the official WakaTime, which WakaTime deprecated in favour of OAuth. */
+  wakatime_api_key_deprecated: boolean
   has_active_subscription: boolean
   subscribed_until: string | null
 }
@@ -211,6 +215,8 @@ export type SettingsResponse = {
   subscription_price: string
   support_contact: string
   wakatime_api_url: string
+  /** False when the server has no WakaTime OAuth app configured. */
+  wakatime_oauth_enabled: boolean
 }
 
 /** Instance-wide identity. Admin only. */
