@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 
-import { useAIOverview, useBootstrap, useProjects, useSeries, useSummary } from '@/api/queries'
+import { useAIOverview, useBootstrap, useProjects, useSeries, useSessions, useSummary } from '@/api/queries'
 import type { AIOverviewResponse, SummaryItem, TimelineItem } from '@/api/types'
 import { byKey } from '@/lib/change'
 import { fileName } from '@/lib/entities'
@@ -20,6 +20,7 @@ import { RankedBars } from '@/components/charts/RankedBars'
 import { Sparkline } from '@/components/charts/Sparkline'
 import { AiBlock, type AIFigures } from '@/components/dashboard/AiBlock'
 import { colorOf, formatPeriod, projectColors } from '@/components/dashboard/shared'
+import { CompactSessionList } from '@/pages/Sessions'
 
 /** The url params that are filters rather than the range; the page sets the project itself. */
 const RANGE_ONLY = ['interval', 'from', 'to']
@@ -247,10 +248,12 @@ export function ProjectDetailPage() {
             </Card>
           </div>
 
-          {/*
-            SLOT project-sessions: the Sessions feature (spec 6.6/6.7) adds this
-            project's sessions here. No placeholder card until it has real data.
-          */}
+          <ProjectSessions
+            params={params}
+            project={project}
+            color={color}
+            sessionsUrl={`/sessions?${new URLSearchParams({ ...rangeQuery(search), project })}`}
+          />
 
           {/*
             SLOT project-commits: the GitHub feature (spec 6.6/6.7) adds this
@@ -268,6 +271,86 @@ export function ProjectDetailPage() {
           <ActivityChart userId={bootstrap.user.id} project={project} />
         </Card>
       )}
+    </div>
+  )
+}
+
+/** The newest sessions listed on the project page; the rest is one click away. */
+const PROJECT_SESSIONS_SHOWN = 5
+
+/**
+ * The project's working sessions in the range: how many, how long in total, the
+ * longest, and the newest few. The sessions api filters by the names the dashboard
+ * shows, so a project renamed by an alias finds its sessions too.
+ */
+function ProjectSessions({
+  params,
+  project,
+  color,
+  sessionsUrl,
+}: {
+  params: Record<string, string>
+  project: string
+  color: string
+  sessionsUrl: string
+}) {
+  const t = useT()
+  const language = useLanguage()
+  const query = useSessions(params, 1, PROJECT_SESSIONS_SHOWN)
+  const data = query.data
+  const colors = useMemo(() => new Map([[project, color]]), [project, color])
+  const longest = data?.longest[0]
+
+  return (
+    <Card
+      title={t('nav.sessions')}
+      meta={t('projects.sessionsMeta')}
+      actions={
+        <Link to={sessionsUrl} className="text-xs whitespace-nowrap text-accent transition-colors hover:text-fg">
+          {t('projects.sessionsOpen')}
+        </Link>
+      }
+    >
+      {query.isPending ? (
+        <LoadingRows rows={3} />
+      ) : query.isError ? (
+        <ErrorState message={t('projects.sessionsError')} onRetry={() => query.refetch()} />
+      ) : !data || data.total_sessions === 0 ? (
+        <EmptyState message={t('sessions.empty')} />
+      ) : (
+        <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            <SessionFigure label={t('sessions.kpi.count')} value={formatCount(data.total_sessions)} />
+            <SessionFigure
+              label={t('projects.sessionsTotal')}
+              value={formatDurationCompact(data.total_seconds)}
+            />
+            <SessionFigure
+              label={t('sessions.kpi.longest')}
+              value={longest ? formatDurationCompact(longest.seconds) : '—'}
+              note={longest ? formatDate(longest.start, language) : undefined}
+            />
+            <SessionFigure
+              label={t('sessions.kpi.average')}
+              value={formatDurationCompact(data.total_seconds / data.total_sessions)}
+            />
+          </dl>
+          <div className="min-w-0">
+            <h3 className="eyebrow mb-2">{t('projects.sessionsLatest')}</h3>
+            <CompactSessionList sessions={data.items} colors={colors} withDay detail="branch" />
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function SessionFigure({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="eyebrow">{label}</dt>
+      <dd className="tabular truncate text-xl font-extrabold text-fg">{value}</dd>
+      {note && <dd className="truncate text-xs text-fg-subtle">{note}</dd>}
     </div>
   )
 }

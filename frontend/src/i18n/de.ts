@@ -375,4 +375,17 @@ export const de: Messages = {
   'insights.compare.weekday': "Wochentag",
   'insights.compare.dayCount': "Tage im Zeitraum",
   'insights.compare.points': "{n} Pp.",
+  // integration: sessions on the calendar day and the project page
+  'calendar.sessions': "Sessions",
+  'calendar.sessionsOpen': "In Sessions öffnen",
+  'calendar.sessionsAll': "Alle {n} Sessions zeigen",
+  'calendar.sessionsFewer': "Weniger zeigen",
+  'calendar.sessionsLongest': "die {shown} längsten von {n}, zeitlich sortiert",
+  'calendar.sessionsEmpty': "An diesem Tag gibt es keine Sessions.",
+  'calendar.sessionsError': "Die Sessions konnten nicht geladen werden.",
+  'projects.sessionsMeta': "in diesem Zeitraum",
+  'projects.sessionsOpen': "Alle Sessions",
+  'projects.sessionsTotal': "Zeit in Sessions",
+  'projects.sessionsLatest': "Neueste Sessions",
+  'projects.sessionsError': "Die Sessions konnten nicht geladen werden.",
 }

@@ -377,6 +377,19 @@ export const en = {
   'insights.compare.weekday': "Weekday",
   'insights.compare.dayCount': "Days in period",
   'insights.compare.points': "{n} pts",
+  // integration: sessions on the calendar day and the project page
+  'calendar.sessions': "Sessions",
+  'calendar.sessionsOpen': "Open in sessions",
+  'calendar.sessionsAll': "Show all {n} sessions",
+  'calendar.sessionsFewer': "Show fewer",
+  'calendar.sessionsLongest': "the {shown} longest of {n}, in time order",
+  'calendar.sessionsEmpty': "No sessions on this day.",
+  'calendar.sessionsError': "The sessions could not be loaded.",
+  'projects.sessionsMeta': "in this range",
+  'projects.sessionsOpen': "All sessions",
+  'projects.sessionsTotal': "Time in sessions",
+  'projects.sessionsLatest': "Newest sessions",
+  'projects.sessionsError': "The sessions could not be loaded.",
 } as const
 
 export type MessageKey = keyof typeof en
