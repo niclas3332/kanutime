@@ -42,6 +42,7 @@ func (h *SummaryHandler) RegisterRoutes(router chi.Router) {
 	router.Get("/summary/timeline", h.GetTimeline)
 	router.Get("/summary/hourly", h.GetHourly)
 	router.Get("/summary/blocks", h.GetBlocks)
+	router.Get("/summary/series", h.GetSeries)
 }
 
 type availableFilters struct {
