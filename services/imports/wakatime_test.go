@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/models"
@@ -163,5 +164,52 @@ func (suite *WakatimeImporterTestSuite) TestRedirectValidation() {
 				}
 			})
 		}
+	}
+}
+
+// The caller reads the stream until it is closed and holds the user's data lock that
+// long, so the stream has to close on every way out, not only after the last day.
+func (suite *WakatimeImporterTestSuite) TestHeartbeatImporterClosesTheStreamWhenItStopsEarly() {
+	testCases := []struct {
+		name    string
+		status  int
+		minFrom time.Time
+	}{
+		{name: "date range not readable", status: http.StatusInternalServerError, minFrom: config.BeginningOfWakatime()},
+		{name: "no day to import", status: http.StatusOK, minFrom: time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)},
+	}
+
+	for _, tc := range testCases {
+		suite.Run(tc.name, func() {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.status != http.StatusOK {
+					w.WriteHeader(tc.status)
+					return
+				}
+				switch r.URL.Path {
+				case "/api/v1" + config.WakatimeApiAllTimeUrl:
+					_, _ = w.Write([]byte(`{"data":{"range":{"start_date":"2020-01-01","end_date":"2020-01-01"}}}`))
+				default:
+					w.WriteHeader(http.StatusNotFound)
+				}
+			}))
+			defer srv.Close()
+
+			user := &models.User{ID: "alice", WakatimeApiUrl: srv.URL + "/api/v1"}
+			stream, err := NewWakatimeHeartbeatImporter("Basic dGVzdC1rZXk=").Import(user, tc.minFrom, time.Date(2020, 12, 31, 0, 0, 0, 0, time.UTC))
+			suite.Require().NoError(err)
+
+			done := make(chan struct{})
+			go func() {
+				for range stream {
+				}
+				close(done)
+			}()
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+				suite.Fail("the stream was never closed")
+			}
+		})
 	}
 }

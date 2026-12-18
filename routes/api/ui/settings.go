@@ -43,6 +43,10 @@ type SettingsHandler struct {
 	// first is still running. The legacy handler used a plain map written from
 	// goroutines, which is a data race; sync.Map is the same guard without it.
 	aggregationLocks sync.Map
+
+	// importerFor builds the WakaTime importer; nil means imports.NewWakatimeImporter.
+	// Tests put a fake here.
+	importerFor func(authHeader string, forceLegacy bool) wakatimeImporter
 }
 
 func NewSettingsHandler(
@@ -158,8 +162,10 @@ func respondMessage(w http.ResponseWriter, r *http.Request, status int, message 
 	helpers.RespondJSON(w, r, status, &messageResponse{Message: i18n.T(i18n.FromRequest(r), message)})
 }
 
-// lockAggregation also respects the aggregation service's own lock, held by the nightly
-// run: regenerating then would delete every summary and fail to rebuild them.
+// lockAggregation guards everything that rewrites a user's summaries or data as a
+// whole: a regeneration, a deletion of the data and a WakaTime import. It also
+// respects the aggregation service's own lock, held by the nightly run: regenerating
+// then would delete every summary and fail to rebuild them.
 func (h *SettingsHandler) lockAggregation(userId string) bool {
 	if h.aggregationSrvc != nil && h.aggregationSrvc.IsLocked(userId) {
 		return false

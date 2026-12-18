@@ -191,6 +191,18 @@ func (suite *AggregationServiceTestSuite) TestAggregationService_LockUsers_Empty
 	suite.False(sut.IsLocked("u2"))
 }
 
+// Callers that already deleted a user's summaries must be able to tell "the lock is
+// held, try again" from a real failure (see the settings handler's regenerateSummaries).
+func (suite *AggregationServiceTestSuite) TestAggregationService_AggregateSummaries_ReportsAHeldLock() {
+	sut := NewAggregationService(suite.UserService, suite.SummaryService, suite.HeartbeatService, suite.DurationService, nil)
+
+	suite.Require().NoError(sut.lockUsers(datastructure.New[string]()))
+	defer sut.unlockUsers(datastructure.New[string]())
+
+	err := sut.AggregateSummaries(datastructure.New("u1"), types.DurationsRegenerationFull)
+	suite.ErrorIs(err, ErrAggregationInProgress)
+}
+
 func (suite *AggregationServiceTestSuite) TestAggregationService_LockUsers_SpecificUsers() {
 	sut := NewAggregationService(suite.UserService, suite.SummaryService, suite.HeartbeatService, suite.DurationService, nil)
 

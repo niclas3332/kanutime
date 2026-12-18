@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/muety/wakapi/models"
 	"github.com/muety/wakapi/models/types"
 	routeutils "github.com/muety/wakapi/routes/utils"
+	"github.com/muety/wakapi/services"
 	"github.com/muety/wakapi/utils"
 )
 
@@ -320,7 +322,7 @@ func (h *SettingsHandler) UpdateExcludeUnknownProjects(w http.ResponseWriter, r 
 	}
 
 	if !h.lockAggregation(user.ID) {
-		respondError(w, r, http.StatusConflict, "a summary regeneration is already running, please wait for it to finish")
+		respondError(w, r, http.StatusConflict, "an import, a summary regeneration or a data deletion is already running, please try again later")
 		return
 	}
 
@@ -420,12 +422,39 @@ func (h *SettingsHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) 
 	respondMessage(w, r, http.StatusAccepted, "Your account is being deleted. Sorry to see you go.")
 }
 
-func (h *SettingsHandler) regenerateSummaries(user *models.User) error {
-	conf.Log().Info("clearing summaries and durations for user", "userID", user.ID)
+// aggregationRetryInterval is how often regenerateSummaries checks whether the nightly
+// aggregation has finished.
+var aggregationRetryInterval = 10 * time.Second
 
-	if err := h.summarySrvc.DeleteByUser(user.ID); err != nil {
-		return err
+// errAggregationBusy means the aggregation service's lock was held (the nightly run), so
+// nothing was deleted or regenerated.
+var errAggregationBusy = errors.New("the summary aggregation is running for this user, nothing was regenerated")
+
+// regenerateSummaries deletes the user's summaries and builds them again. The caller
+// holds the handler lock (lockAggregation). Like upstream, nothing is deleted while the
+// aggregation service's own lock is held.
+func (h *SettingsHandler) regenerateSummaries(user *models.User) error {
+	if h.aggregationSrvc.IsLocked(user.ID) {
+		return errAggregationBusy
 	}
-	// This regenerates durations as well.
-	return h.aggregationSrvc.AggregateSummaries(datastructure.New(user.ID), types.DurationsRegenerationFull)
+
+	for {
+		conf.Log().Info("clearing summaries and durations for user", "userID", user.ID)
+		if err := h.summarySrvc.DeleteByUser(user.ID); err != nil {
+			return err
+		}
+		// This regenerates durations as well.
+		err := h.aggregationSrvc.AggregateSummaries(datastructure.New(user.ID), types.DurationsRegenerationFull)
+		if !errors.Is(err, services.ErrAggregationInProgress) {
+			return err
+		}
+
+		// The nightly run took the lock between the check above and this call. The
+		// summaries are deleted already, so giving up would leave the user without any:
+		// wait for the nightly run, then delete and build them again.
+		conf.Log().Warn("summary aggregation started during a regeneration, trying again after it", "userID", user.ID)
+		for h.aggregationSrvc.IsLocked(user.ID) {
+			time.Sleep(aggregationRetryInterval)
+		}
+	}
 }
