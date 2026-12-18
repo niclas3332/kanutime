@@ -152,6 +152,14 @@ export const settingsApi = {
   importWakatime: (body: { use_legacy_importer: boolean }) =>
     request<Message>('/integrations/wakatime/import', { method: 'POST', body }),
 
+  /** Answers with WakaTime's authorize url; the caller navigates there. */
+  connectWakatimeOAuth: () =>
+    request<{ url: string; message?: string }>('/integrations/wakatime/oauth/connect', { method: 'POST' }),
+
+  checkWakatimeOAuth: () => request<Message>('/integrations/wakatime/oauth/check', { method: 'POST' }),
+
+  disconnectWakatimeOAuth: () => request<Message>('/integrations/wakatime/oauth', { method: 'DELETE' }),
+
   regenerateSummaries: () => request<Message>('/data/regenerate', { method: 'POST' }),
 
   clearData: () => request<Message>('/data/clear', { method: 'POST' }),
