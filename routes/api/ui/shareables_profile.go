@@ -191,8 +191,9 @@ li{margin-bottom:12px}
 .empty{color:#b2aec4;font-size:13px}
 .section{margin-top:12px}
 .note{margin:10px 0 0;color:#8f8aa4;font-size:12px}
-.activity{margin-top:12px;overflow-x:auto}
-.activity svg{display:block;min-width:600px;max-width:100%;height:auto}
+/* rtl only for the scroll start: on a phone the grid opens at the newest weeks */
+.activity{margin-top:12px;overflow-x:auto;direction:rtl}
+.activity svg{display:block;min-width:600px;max-width:100%;height:auto;direction:ltr}
 .aitiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
 footer{margin-top:28px;color:#8f8aa4;font-size:12px}
 </style>
