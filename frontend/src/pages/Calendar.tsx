@@ -1,8 +1,8 @@
-import { useMemo, useRef, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import clsx from 'clsx'
 
-import { useBlocks, useBootstrap, useCalendar } from '@/api/queries'
+import { useBlocks, useBootstrap, useCalendar, useSessions } from '@/api/queries'
 import type { CalendarDay, CalendarResponse, GoalState } from '@/api/types'
 import { colorFor } from '@/lib/colors'
 import { formatDurationCompact, isZeroTime } from '@/lib/format'
@@ -16,6 +16,7 @@ import { RankedBars } from '@/components/charts/RankedBars'
 import { TodayTimeline } from '@/components/dashboard/TodayTimeline'
 import { projectColors } from '@/components/dashboard/shared'
 import { goalDescription } from '@/pages/Goals'
+import { CompactSessionList } from '@/pages/Sessions'
 
 type Mark = Exclude<GoalState, 'off'>
 
@@ -462,13 +463,82 @@ function DayPanel({ day, entry, goals, loading, future, onOpenProject }: DayPane
             </section>
           )}
 
+          {seconds > 0 && <DaySessions day={day} colors={colors} />}
+
           {/*
-            Place for the sessions of this day (feature "sessions", /api/ui/sessions)
-            and the GitHub commits of this day (feature "github"). Both arrive with
-            their own features; nothing is shown here until they exist.
+            Place for the GitHub commits of this day (feature "github"). It arrives
+            with its own feature; nothing is shown here until it exists.
           */}
         </div>
       )}
     </Card>
+  )
+}
+
+/** Sessions shown before the list folds; a busy day has two dozen. */
+const DAY_SESSIONS_SHOWN = 8
+/** The api's largest page; one day never comes near it. */
+const DAY_SESSIONS_PAGE = 200
+
+/**
+ * The day's sessions in time order, like the timeline above them. A busy day folds to
+ * its longest sessions (still in time order), so the main work is never hidden behind
+ * a run of short ones.
+ */
+function DaySessions({ day, colors }: { day: string; colors: Map<string, string> }) {
+  const t = useT()
+  const [expanded, setExpanded] = useState(false)
+  const range = useMemo(() => ({ from: day, to: addDays(day, 1) }), [day])
+  const query = useSessions(range, 1, DAY_SESSIONS_PAGE)
+  // The api lists newest first.
+  const sessions = useMemo(() => [...(query.data?.items ?? [])].reverse(), [query.data])
+  const longest = useMemo(() => {
+    const picked = new Set(
+      [...sessions].sort((a, b) => b.seconds - a.seconds).slice(0, DAY_SESSIONS_SHOWN),
+    )
+    return sessions.filter((session) => picked.has(session))
+  }, [sessions])
+  const total = query.data?.total_sessions ?? 0
+  const folds = sessions.length > DAY_SESSIONS_SHOWN
+  const shown = expanded || !folds ? sessions : longest
+
+  return (
+    <section>
+      <div className="mb-2 flex items-baseline gap-3">
+        <h3 className="eyebrow">{t('calendar.sessions')}</h3>
+        <Link
+          to={`/sessions?${new URLSearchParams(range)}`}
+          className="ml-auto text-xs whitespace-nowrap text-accent transition-colors hover:text-fg"
+        >
+          {t('calendar.sessionsOpen')}
+        </Link>
+      </div>
+      {folds && !expanded && (
+        <p className="-mt-1 mb-2 text-[11px] text-fg-subtle">
+          {t('calendar.sessionsLongest', { shown: DAY_SESSIONS_SHOWN, n: total })}
+        </p>
+      )}
+      {query.isPending ? (
+        <LoadingRows rows={3} />
+      ) : query.isError ? (
+        <ErrorState message={t('calendar.sessionsError')} onRetry={() => query.refetch()} />
+      ) : sessions.length === 0 ? (
+        <EmptyState message={t('calendar.sessionsEmpty')} />
+      ) : (
+        <>
+          <CompactSessionList sessions={shown} colors={colors} />
+          {folds && (
+            <button
+              type="button"
+              onClick={() => setExpanded((value) => !value)}
+              aria-expanded={expanded}
+              className="mt-2 text-xs text-fg-muted transition-colors hover:text-fg"
+            >
+              {expanded ? t('calendar.sessionsFewer') : t('calendar.sessionsAll', { n: total })}
+            </button>
+          )}
+        </>
+      )}
+    </section>
   )
 }

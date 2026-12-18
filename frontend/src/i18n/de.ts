@@ -934,4 +934,17 @@ export const de: Messages = {
   'shareables.integrationsLink.title': "Badges, Karten und öffentliche Daten",
   'shareables.integrationsLink.text': "Badges, Readme-Karten, das öffentliche Profil und die öffentliche API haben jetzt eine eigene Seite.",
   'shareables.integrationsLink.action': "Teilen öffnen",
+  // integration: sessions on the calendar day and the project page
+  'calendar.sessions': "Sessions",
+  'calendar.sessionsOpen': "In Sessions öffnen",
+  'calendar.sessionsAll': "Alle {n} Sessions zeigen",
+  'calendar.sessionsFewer': "Weniger zeigen",
+  'calendar.sessionsLongest': "die {shown} längsten von {n}, zeitlich sortiert",
+  'calendar.sessionsEmpty': "An diesem Tag gibt es keine Sessions.",
+  'calendar.sessionsError': "Die Sessions konnten nicht geladen werden.",
+  'projects.sessionsMeta': "in diesem Zeitraum",
+  'projects.sessionsOpen': "Alle Sessions",
+  'projects.sessionsTotal': "Zeit in Sessions",
+  'projects.sessionsLatest': "Neueste Sessions",
+  'projects.sessionsError': "Die Sessions konnten nicht geladen werden.",
 }

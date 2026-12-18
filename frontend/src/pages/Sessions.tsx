@@ -624,6 +624,75 @@ function SessionList({ sessions, colors }: { sessions: WorkSession[]; colors: Ma
   )
 }
 
+/**
+ * A short session list for other pages (the calendar's day, the project page): when and
+ * how long on the first line, then the projects (or branch and language), AI share and
+ * prompts. Same figures as the list on this page.
+ */
+export function CompactSessionList({
+  sessions,
+  colors,
+  withDay = false,
+  detail = 'projects',
+}: {
+  sessions: WorkSession[]
+  colors: Map<string, string>
+  /** Show the date before the times; off when the list covers one day. */
+  withDay?: boolean
+  /** "branch" for a list of one project, where the project names would repeat. */
+  detail?: 'projects' | 'branch'
+}) {
+  const t = useT()
+  const language = useLanguage()
+
+  return (
+    <ul className="divide-y divide-ink-700">
+      {sessions.map((session) => (
+        <li key={session.start} className="py-2 first:pt-0 last:pb-0">
+          <div className="flex min-w-0 items-baseline gap-3">
+            <span className="tabular min-w-0 flex-1 truncate text-sm text-fg">
+              {withDay ? (
+                <>
+                  {sessionDay(session.start, language)} <span className="text-fg-muted">{sessionTimes(session, language)}</span>
+                </>
+              ) : (
+                sessionTimes(session, language)
+              )}
+            </span>
+            <span className="tabular shrink-0 text-sm font-bold text-fg">{formatDurationCompact(session.seconds)}</span>
+          </div>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
+            {detail === 'projects' ? (
+              <ProjectNames projects={session.projects} colors={colors} />
+            ) : (
+              <>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="text-fg-subtle">{t('sessions.col.branch')}</span>
+                  <span className="max-w-[12rem] truncate" title={session.branch || undefined}>
+                    {session.branch || <span className="text-fg-subtle">—</span>}
+                  </span>
+                </span>
+                <span className="max-w-[10rem] truncate" title={session.language || undefined}>
+                  {session.language || <span className="text-fg-subtle">—</span>}
+                </span>
+              </>
+            )}
+            <span className="flex items-center gap-1.5">
+              <span className="text-fg-subtle">{t('sessions.col.ai')}</span>
+              <AiShare session={session} t={t} />
+            </span>
+            {/* Label and number, like the AI share: no plural form to get wrong. */}
+            <span className="flex items-center gap-1.5">
+              <span className="text-fg-subtle">{t('sessions.col.prompts')}</span>
+              <span className="tabular">{formatCount(session.prompts)}</span>
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function Pager({
   page,
   total,

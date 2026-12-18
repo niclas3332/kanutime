@@ -108,7 +108,15 @@ func (h *InsightsHandler) GetInsights(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response, err := h.buildInsights(user, params.From, params.To)
+	// Every summary call gets its own filters: the summary service writes into them, and
+	// the days run in parallel. Without filters the calls stay unfiltered (nil), as before.
+	newFilters := func() *models.Filters {
+		if filters := helpers.ParseSummaryFilters(r); !filters.IsEmpty() {
+			return filters
+		}
+		return nil
+	}
+	response, err := h.buildInsights(user, params.From, params.To, newFilters)
 	if err != nil {
 		conf.Log().Request(r).Error("failed to build insights", "userID", user.ID, "error", err)
 		respondError(w, r, http.StatusInternalServerError, "failed to load insights")
@@ -132,7 +140,10 @@ func (h *InsightsHandler) GetInsights(w http.ResponseWriter, r *http.Request) {
 // few percent below the sum of the days. Each individual day matches wakapi's own
 // per-day api exactly. Taking the total from the merged call keeps this screen
 // consistent with every other one rather than quietly reporting a different number.
-func (h *InsightsHandler) buildInsights(user *models.User, from, to time.Time) (*insightsResponse, error) {
+//
+// newFilters returns the filters (project, language, …) for one summary call, a fresh
+// value on every call; nil means unfiltered.
+func (h *InsightsHandler) buildInsights(user *models.User, from, to time.Time, newFilters func() *models.Filters) (*insightsResponse, error) {
 	// "All time" resolves to the unix epoch, which would mean twenty thousand empty
 	// days before the account existed - and twenty thousand summary lookups to prove
 	// they are empty. A user's all time starts at their first heartbeat.
@@ -149,8 +160,9 @@ func (h *InsightsHandler) buildInsights(user *models.User, from, to time.Time) (
 
 	for i, interval := range intervals {
 		i, interval := i, interval
+		filters := newFilters()
 		pool.Submit(func() {
-			summary, err := h.summarySrvc.Aliased(interval[0], interval[1], user, h.summarySrvc.Retrieve, nil, nil, false)
+			summary, err := h.summarySrvc.Aliased(interval[0], interval[1], user, h.summarySrvc.Retrieve, filters, nil, false)
 			mutex.Lock()
 			defer mutex.Unlock()
 			if err != nil {
@@ -216,7 +228,7 @@ func (h *InsightsHandler) buildInsights(user *models.User, from, to time.Time) (
 
 	// Headline figures and rankings from the merged summary, so this screen agrees with
 	// the dashboard.
-	merged, err := h.summarySrvc.Aliased(from, to, user, h.summarySrvc.Retrieve, nil, nil, false)
+	merged, err := h.summarySrvc.Aliased(from, to, user, h.summarySrvc.Retrieve, newFilters(), nil, false)
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +420,8 @@ func (h *InsightsHandler) GetWrapped(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	insights, err := h.buildInsights(user, from, to)
+	// A wrapped covers all of the year's coding; it takes no filters.
+	insights, err := h.buildInsights(user, from, to, func() *models.Filters { return nil })
 	if err != nil {
 		conf.Log().Request(r).Error("failed to build wrapped", "userID", user.ID, "year", year, "error", err)
 		respondError(w, r, http.StatusInternalServerError, "failed to load your year")
