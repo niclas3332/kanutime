@@ -73,6 +73,7 @@ var (
 	aiStatsRepository         *repositories.AIStatsRepository
 	goalRepository            repositories.IGoalRepository
 	githubRepository          repositories.IGitHubRepository
+	shareableRepository       repositories.IShareableRepository
 )
 
 var (
@@ -99,6 +100,7 @@ var (
 	aiStatsService         services.IAIStatsService
 	goalService            services.IGoalService
 	githubService          services.IGitHubService
+	shareableService       services.IShareableService
 )
 
 // TODO: Refactor entire project to be structured after business domains
@@ -193,6 +195,7 @@ func main() {
 	aiStatsRepository = repositories.NewAIStatsRepository(db)
 	goalRepository = repositories.NewGoalRepository(db)
 	githubRepository = repositories.NewGitHubRepository(db)
+	shareableRepository = repositories.NewShareableRepository(db)
 
 	// Services
 	mailService = mail.NewMailService()
@@ -217,6 +220,7 @@ func main() {
 	webAuthnService = services.NewWebAuthnService(webAuthnRepository)
 	goalService = services.NewGoalService(goalRepository)
 	githubService = services.NewGitHubService(githubRepository)
+	shareableService = services.NewShareableService(shareableRepository)
 
 	if config.App.LeaderboardEnabled {
 		leaderboardService = services.NewLeaderboardService(leaderboardRepository, summaryService, userService)
@@ -260,6 +264,11 @@ func main() {
 	uiCalendarHandler := uiRoutes.NewCalendarHandler(goalService, summaryService, heartbeatService)
 	uiSessionsHandler := uiRoutes.NewSessionsHandler(durationService, aliasService, heartbeatService, projectLabelService)
 	uiGitHubHandler := uiRoutes.NewGitHubHandler(githubService, durationService, aliasService)
+	// One renderer for the owner's preview and the public urls, so both share a cache
+	// and the preview is exactly what the world sees.
+	shareRenderer := uiRoutes.NewShareRenderer(summaryService, aiStatsService, heartbeatService, brandingService)
+	uiShareablesHandler := uiRoutes.NewShareablesHandler(shareableService, userService, shareRenderer)
+	publicShareablesHandler := uiRoutes.NewPublicShareablesHandler(shareableService, userService, shareRenderer)
 	uiSettingsHandler := uiRoutes.NewSettingsHandler(userService, heartbeatService, durationService, summaryService, aliasService, aggregationService, languageMappingService, projectLabelService, keyValueService, mailService, apiKeyService, webAuthnService, brandingService)
 
 	// Compat Handlers
@@ -368,6 +377,7 @@ func main() {
 	setupHandler.RegisterRoutes(rootRouter)
 	subscriptionHandler.RegisterRoutes(rootRouter)
 	miscHandler.RegisterRoutes(rootRouter)
+	publicShareablesHandler.RegisterRoutes(rootRouter)
 
 	// API route registrations
 	rootApiHandler.RegisterRoutes(apiRouter)
@@ -403,6 +413,7 @@ func main() {
 	uiCalendarHandler.RegisterRoutes(uiApiRouter)
 	uiSessionsHandler.RegisterRoutes(uiApiRouter)
 	uiGitHubHandler.RegisterRoutes(uiApiRouter)
+	uiShareablesHandler.RegisterRoutes(uiApiRouter)
 
 	// Static Routes
 	// https://github.com/golang/go/issues/43431

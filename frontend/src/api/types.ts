@@ -608,3 +608,58 @@ export type GitHubStats = {
   uncommitted: GitHubProjectTime[]
   unlinked: GitHubProjectTime[]
 }
+
+export type ShareableKind =
+  | 'profile'
+  | 'activity'
+  | 'languages'
+  | 'projects'
+  | 'weekly'
+  | 'ai'
+  | 'json'
+  | 'badge'
+  | 'shields'
+  | 'readme_stats'
+
+export type ShareableFormat = 'html' | 'svg' | 'json'
+export type ShareableAIFigure = 'share' | 'lines' | 'prompts' | 'sessions' | 'tokens' | 'cost'
+
+export type ShareableConfig = {
+  name: string
+  title: string
+  interval: string
+  theme: 'dark' | 'light'
+  lang: 'en' | 'de'
+  projects: string[]
+  languages: string[]
+  show_projects: boolean
+  show_languages: boolean
+  show_activity: boolean
+  limit: number
+  ai_figures: ShareableAIFigure[]
+  label: string
+  color: string
+}
+
+export type Shareable = {
+  id: number
+  kind: ShareableKind
+  format: ShareableFormat
+  enabled: boolean
+  config: ShareableConfig
+  created_at: string
+  last_used_at: string | null
+}
+
+export type ShareablesResponse = {
+  public_api: boolean
+  items: Shareable[]
+}
+
+/** The only response that carries a token: after creating or regenerating. */
+export type ShareableTokenResponse = {
+  item: Shareable
+  token: string
+  /** Public path below the instance's public url, e.g. "/s/{token}.svg". */
+  path: string
+}

@@ -51,6 +51,7 @@ type User struct {
 	UnsubscribeToken       string                `json:"-"`
 	ReportsWeekly          bool                  `json:"-" gorm:"default:false; type:bool"`
 	PublicLeaderboard      bool                  `json:"-" gorm:"default:false; type:bool"`
+	PublicApiDisabled      bool                  `json:"-" gorm:"default:false; type:bool"` // inverse of the "Public API" switch, see PublicApiEnabled
 	SubscribedUntil        *CustomTime           `json:"-" swaggertype:"string" format:"date" example:"2006-01-02 15:04:05.000"`
 	SubscriptionRenewal    *CustomTime           `json:"-" swaggertype:"string" format:"date" example:"2006-01-02 15:04:05.000"`
 	StripeCustomerId       string                `json:"-"`
@@ -233,6 +234,15 @@ func (u *User) MinDataAge() time.Time {
 
 func (u *User) AnyDataShared() bool {
 	return u.ShareDataMaxDays != 0 && (u.ShareEditors || u.ShareLanguages || u.ShareProjects || u.ShareOSs || u.ShareMachines || u.ShareLabels)
+}
+
+// PublicApiEnabled reports the "Public API" switch: whether the username-based public
+// endpoints (badges, shields.io, compat stats, activity chart) may answer someone other
+// than the user. The column is stored inverted so the zero value keeps today's
+// behaviour: new users get PublicApiDisabled set on signup, and a post-migration sets it
+// for existing users who share nothing.
+func (u *User) PublicApiEnabled() bool {
+	return !u.PublicApiDisabled
 }
 
 func (u *User) UnsubscribeLink() string {

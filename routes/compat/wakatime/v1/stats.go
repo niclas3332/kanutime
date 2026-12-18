@@ -78,6 +78,12 @@ func (h *StatsHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if (authorizedUser == nil || requestedUser.ID != authorizedUser.ID) && !requestedUser.PublicApiEnabled() {
+		w.WriteHeader(http.StatusForbidden)
+		w.Write([]byte(routeutils.ErrPublicApiDisabled))
+		return
+	}
+
 	// if no range was requested, get the maximum allowed range given the users max shared days, otherwise default to past 7 days (which will fail in the next step, because user didn't allow any sharing)
 	// this "floors" the user's maximum shared date to the supported range buckets (e.g. if user opted to share 12 days, we'll still fallback to "last_7_days") for consistency with wakatime
 	if rangeParam == "" {

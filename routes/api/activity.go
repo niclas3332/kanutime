@@ -66,7 +66,7 @@ func (h *ActivityApiHandler) GetActivityChart(w http.ResponseWriter, r *http.Req
 	paramProject := strings.TrimSpace(r.URL.Query().Get("project"))
 
 	if authorizedUser == nil || authorizedUser.ID != requestedUser.ID {
-		if !requestedUser.ShareActivityChart {
+		if !requestedUser.PublicApiEnabled() || !requestedUser.ShareActivityChart {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}

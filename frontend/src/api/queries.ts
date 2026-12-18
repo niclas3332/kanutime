@@ -19,6 +19,7 @@ import type {
   ProjectItem,
   SessionsResponse,
   SeriesResponse,
+  ShareablesResponse,
   SummaryResponse,
   TimelineResponse,
   WrappedResponse,
@@ -278,6 +279,27 @@ export function useGitHubAvailableRepos(enabled: boolean) {
     queryFn: async ({ signal }) => {
       const data = await request<{ repos: GitHubRemoteRepo[] | null }>('/github/available', { signal })
       return data.repos ?? []
+    },
+  })
+}
+
+export function useShareables() {
+  return useQuery({
+    queryKey: ['shareables'],
+    queryFn: async ({ signal }) => {
+      const data = await request<ShareablesResponse>('/shareables', { signal })
+      return {
+        ...data,
+        items: (data.items ?? []).map((item) => ({
+          ...item,
+          config: {
+            ...item.config,
+            projects: item.config.projects ?? [],
+            languages: item.config.languages ?? [],
+            ai_figures: item.config.ai_figures ?? [],
+          },
+        })),
+      }
     },
   })
 }
