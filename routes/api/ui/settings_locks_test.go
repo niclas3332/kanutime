@@ -20,8 +20,9 @@ import (
 
 // fakeImporter stands in for WakaTime. The import runs until the test closes stream.
 type fakeImporter struct {
-	stream chan *models.Heartbeat
-	calls  atomic.Int32
+	stream  chan *models.Heartbeat
+	calls   atomic.Int32
+	explode bool // panic instead of importing
 }
 
 func (f *fakeImporter) Validate(*models.User) error { return nil }
@@ -32,6 +33,9 @@ func (f *fakeImporter) Import(user *models.User, _, _ time.Time) (<-chan *models
 
 func (f *fakeImporter) ImportAll(*models.User) (<-chan *models.Heartbeat, error) {
 	f.calls.Add(1)
+	if f.explode {
+		panic("importer exploded")
+	}
 	return f.stream, nil
 }
 
@@ -205,4 +209,51 @@ func TestWakatimeImport_SetsOnlyTheHasDataFlag(t *testing.T) {
 
 	env.users.AssertNotCalled(t, "Update", mock.Anything)
 	env.users.AssertCalled(t, "SetHasData", user)
+}
+
+// lockIsFree tells whether a new job could take the user's data lock.
+func (env *importEnv) lockIsFree() bool {
+	if env.sut.lockAggregation("alice") {
+		env.sut.unlockAggregation("alice")
+		return true
+	}
+	return false
+}
+
+// A panic in a background job must neither take the server down nor keep the user's
+// data locked until the next restart.
+func TestSettings_PanickingRegenerationReleasesTheLock(t *testing.T) {
+	env := newImportEnv(t)
+	env.summaries.ExpectedCalls = nil
+	env.summaries.On("DeleteByUser", "alice").Run(func(mock.Arguments) { panic("database exploded") }).Return(nil)
+
+	rec := httptest.NewRecorder()
+	env.sut.RegenerateSummaries(rec, newJsonRequest(http.MethodPost, "/api/ui/data/regenerate", "", importUser()))
+
+	require.Equal(t, http.StatusAccepted, rec.Code)
+	assert.Eventually(t, env.lockIsFree, 2*time.Second, 5*time.Millisecond)
+}
+
+func TestSettings_PanickingDataDeletionReleasesTheLock(t *testing.T) {
+	env := newImportEnv(t)
+	env.summaries.ExpectedCalls = nil
+	env.summaries.On("DeleteByUser", "alice").Run(func(mock.Arguments) { panic("database exploded") }).Return(nil)
+
+	rec := httptest.NewRecorder()
+	env.sut.ClearData(rec, newJsonRequest(http.MethodPost, "/api/ui/data/clear", "", importUser()))
+
+	require.Equal(t, http.StatusAccepted, rec.Code)
+	assert.Eventually(t, env.lockIsFree, 2*time.Second, 5*time.Millisecond)
+}
+
+func TestWakatimeImport_PanickingImportReleasesTheLock(t *testing.T) {
+	env := newImportEnv(t)
+	env.importer.explode = true
+
+	rec := httptest.NewRecorder()
+	env.sut.ImportWakatime(rec, newJsonRequest(http.MethodPost, "/api/ui/integrations/wakatime/import", `{}`, importUser()))
+
+	require.Equal(t, http.StatusAccepted, rec.Code)
+	require.Eventually(t, func() bool { return env.importer.calls.Load() == 1 }, time.Second, 5*time.Millisecond)
+	assert.Eventually(t, env.lockIsFree, 2*time.Second, 5*time.Millisecond)
 }

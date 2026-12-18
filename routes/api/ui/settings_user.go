@@ -80,12 +80,12 @@ func (h *SettingsHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) 
 			respondMessage(w, r, http.StatusOK, "Profile saved. A summary regeneration is running; please regenerate your summaries again once it has finished.")
 			return
 		}
-		go func(user *models.User) {
+		go utils.WithRecovery1(func(user *models.User) {
 			defer h.unlockAggregation(user.ID)
 			if err := h.regenerateSummaries(user); err != nil {
 				conf.Log().Error("failed to regenerate summaries after time zone change", "userID", user.ID, "error", err)
 			}
-		}(user)
+		}, user)
 		respondMessage(w, r, http.StatusAccepted, "Profile saved. Your summaries are being regenerated for the new time zone, which may take a few minutes.")
 		return
 	}
@@ -335,12 +335,12 @@ func (h *SettingsHandler) UpdateExcludeUnknownProjects(w http.ResponseWriter, r 
 	}
 	h.userSrvc.FlushCache()
 
-	go func(user *models.User) {
+	go utils.WithRecovery1(func(user *models.User) {
 		defer h.unlockAggregation(user.ID)
 		if err := h.regenerateSummaries(user); err != nil {
 			conf.Log().Error("failed to regenerate summaries after settings change", "userID", user.ID, "error", err)
 		}
-	}(user)
+	}, user)
 
 	respondMessage(w, r, http.StatusAccepted, "Saved. Your summaries are being regenerated, which may take a while.")
 }

@@ -165,10 +165,12 @@ func (h *SettingsHandler) ImportWakatime(w http.ResponseWriter, r *http.Request)
 		respondError(w, r, http.StatusConflict, "an import, a summary regeneration or a data deletion is already running, please try again later")
 		return
 	}
-	go func(user *models.User) {
+	// WithRecovery: a panic must neither stop the server nor keep the lock (upstream
+	// recovers its background jobs the same way).
+	go utils.WithRecovery1(func(user *models.User) {
 		defer h.unlockAggregation(user.ID)
 		h.runWakatimeImport(user, importer, kvKeyLastImportSuccess)
-	}(user)
+	}, user)
 
 	h.keyValueSrvc.PutString(&models.KeyStringValue{Key: kvKeyLastImport, Value: time.Now().Format(time.RFC822)})
 	respondMessage(w, r, http.StatusAccepted, "Import started. This takes several minutes - check back later.")
@@ -261,12 +263,12 @@ func (h *SettingsHandler) RegenerateSummaries(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	go func(user *models.User) {
+	go utils.WithRecovery1(func(user *models.User) {
 		defer h.unlockAggregation(user.ID)
 		if err := h.regenerateSummaries(user); err != nil {
 			conf.Log().Error("failed to regenerate summaries", "userID", user.ID, "error", err)
 		}
-	}(user)
+	}, user)
 
 	respondMessage(w, r, http.StatusAccepted, "Regenerating your summaries. This can take a couple of minutes.")
 }
@@ -285,7 +287,7 @@ func (h *SettingsHandler) ClearData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	go func(user *models.User) {
+	go utils.WithRecovery1(func(user *models.User) {
 		defer h.unlockAggregation(user.ID)
 		if err := h.summarySrvc.DeleteByUser(user.ID); err != nil {
 			conf.Log().Error("failed to clear summaries", "userID", user.ID, "error", err)
@@ -296,7 +298,7 @@ func (h *SettingsHandler) ClearData(w http.ResponseWriter, r *http.Request) {
 		if err := h.heartbeatSrvc.DeleteByUser(user); err != nil {
 			conf.Log().Error("failed to clear heartbeats", "userID", user.ID, "error", err)
 		}
-	}(user)
+	}, user)
 
 	respondMessage(w, r, http.StatusAccepted, "Deleting your data. This may take a few seconds.")
 }
