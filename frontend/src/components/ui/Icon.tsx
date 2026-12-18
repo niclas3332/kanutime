@@ -22,6 +22,14 @@ const PATHS = {
       <circle cx="12" cy="12" r="1" />
     </>
   ),
+  calendar: <path d="M3 5h18v16H3zM3 10h18M8 2v5M16 2v5" />,
+  language: <path d="M8 6l-6 6 6 6M16 6l6 6-6 6" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M21 21l-5-5" />
+    </>
+  ),
   setup: <path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 01-12 0zM12 18v4" />,
   docs: <path d="M4 4h11l5 5v11H4zM15 4v5h5M8 13h8M8 17h5" />,
   chevronLeft: <path d="M15 4l-8 8 8 8" />,

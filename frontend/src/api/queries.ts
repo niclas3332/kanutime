@@ -6,6 +6,7 @@ import type {
   AIFilesResponse,
   AIOverviewResponse,
   BlocksResponse,
+  CalendarResponse,
   Goal,
   BootstrapResponse,
   HourlyResponse,
@@ -166,6 +167,22 @@ export function useLeaderboard(by: string, key: string) {
       // top_keys is nil unless an aggregation is active, and Go marshals nil as null.
       return { ...data, items: data.items ?? [], top_keys: data.top_keys ?? [] }
     },
+  })
+}
+
+/** One month of the calendar: `from` and `to` are YYYY-MM-DD days, `to` exclusive. */
+export function useCalendar(from: string, to: string) {
+  return useQuery({
+    queryKey: ['calendar', from, to],
+    queryFn: async ({ signal }) => {
+      const data = await request<CalendarResponse>('/calendar', { params: { from, to }, signal })
+      return {
+        ...data,
+        goals: data.goals ?? [],
+        days: (data.days ?? []).map((day) => ({ ...day, projects: day.projects ?? [], goals: day.goals ?? [] })),
+      }
+    },
+    placeholderData: (previous) => previous,
   })
 }
 

@@ -423,3 +423,30 @@ export type Goal = GoalInput & {
     history: { from: string; seconds: number; state: GoalState }[]
   }
 }
+
+/** How one daily goal went on one calendar day; goals that do not apply are left out. */
+export type CalendarDayGoal = {
+  id: number
+  seconds: number
+  state: Exclude<GoalState, 'off'>
+}
+
+export type CalendarDay = {
+  /** Midnight in the user's time zone; the first ten characters are the day. */
+  date: string
+  seconds: number
+  projects: SummaryItem[]
+  goals: CalendarDayGoal[]
+}
+
+export type CalendarResponse = {
+  from: string
+  to: string
+  first_data: string
+  /** One summary over the whole range - the dashboard's figure, not the sum of the days. */
+  total_seconds: number
+  /** The daily goals the days refer to by id. */
+  goals: (GoalInput & { id: number })[]
+  /** Up to today at the latest - days that have not happened yet are not reported. */
+  days: CalendarDay[]
+}

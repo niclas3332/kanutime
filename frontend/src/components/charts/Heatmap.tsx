@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { formatDate, formatDuration } from '@/lib/format'
 import type { DayTotal } from '@/api/types'
 
-const LEVELS = 4
+export const LEVELS = 4
 const WEEKDAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', '']
 
 /** Below this a cell is too small to hover or read, so the grid scrolls instead. */
@@ -24,7 +24,7 @@ const gridWidth = (columns: number, cell: number) =>
  * the user's own days is what makes the grid say something. Same rule the server-side
  * activity chart uses, so the two look alike.
  */
-function levelsFor(values: number[]): (value: number) => number {
+export function levelsFor(values: number[]): (value: number) => number {
   const active = values.filter((value) => value > 0).sort((a, b) => a - b)
   if (active.length === 0) return () => 0
 

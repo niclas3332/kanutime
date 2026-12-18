@@ -7,6 +7,7 @@ import { appUrl } from '@/api/client'
 import { serverConfig } from '@/lib/bootstrap'
 import { ApiKeyButton } from '@/components/ui/ApiKeyButton'
 import { CanoeLogo, Icon, type IconName } from '@/components/ui/Icon'
+import { CommandPalette, SEARCH_SHORTCUT } from '@/components/ui/CommandPalette'
 import { useT, type MessageKey } from '@/i18n'
 
 type NavItem = {
@@ -34,6 +35,7 @@ const GROUPS: NavGroup[] = [
       { to: '/projects', label: 'nav.projects', icon: 'projects' },
       { to: '/insights', label: 'nav.insights', icon: 'insights' },
       { to: '/goals', label: 'nav.goals', icon: 'goals' },
+      { to: '/calendar', label: 'nav.calendar', icon: 'calendar' },
       {
         to: '/leaderboard',
         label: 'nav.leaderboard',
@@ -70,6 +72,7 @@ export function Layout() {
   const { data } = useBootstrap()
   const user = data?.user
   const [menuOpen, setMenuOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
 
   return (
     // The sidebar column carries the background, not the sticky aside itself -
@@ -150,6 +153,19 @@ export function Layout() {
 
       <div className="min-w-0 bg-ink-950 lg:border-l lg:border-ink-700">
         <header className="flex items-center gap-3 border-b border-ink-700 px-4 py-3 lg:px-7">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={`${t('search.open')} (${SEARCH_SHORTCUT})`}
+            className="flex min-w-0 items-center gap-2 rounded-control border border-ink-700 px-2.5 py-1.5 text-xs text-fg-muted transition-colors hover:border-ink-600 hover:text-fg sm:w-64"
+          >
+            <Icon name="search" className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">{t('search.open')}</span>
+            <kbd className="ml-auto hidden rounded border border-ink-700 px-1 text-[10px] text-fg-subtle sm:inline">
+              {SEARCH_SHORTCUT}
+            </kbd>
+          </button>
           <div className="ml-auto flex items-center gap-2">
             {user && <ApiKeyButton apiKey={user.api_key} />}
             {user && (
@@ -191,6 +207,8 @@ export function Layout() {
           )}
         </footer>
       </div>
+
+      <CommandPalette groups={GROUPS} open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   )
 }
