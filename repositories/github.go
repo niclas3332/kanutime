@@ -43,6 +43,18 @@ func (r *GitHubRepository) SaveConnection(conn *models.GitHubConnection) error {
 	return r.db.Save(conn).Error
 }
 
+// UpdateConnectionSyncState writes the sync's state of an existing connection (status,
+// last error, last sync, pause). It never inserts: unlike Save it cannot bring back a
+// connection deleted while the sync ran, and it leaves login and token alone.
+func (r *GitHubRepository) UpdateConnectionSyncState(conn *models.GitHubConnection) error {
+	return r.db.Model(&models.GitHubConnection{}).Where("user_id = ?", conn.UserID).Updates(map[string]interface{}{
+		"status":       conn.Status,
+		"last_error":   conn.LastError,
+		"last_sync_at": conn.LastSyncAt,
+		"paused_until": conn.PausedUntil,
+	}).Error
+}
+
 // DeleteUserData removes the connection and everything synced for the user.
 func (r *GitHubRepository) DeleteUserData(userId string) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
@@ -76,6 +88,22 @@ func (r *GitHubRepository) InsertRepo(repo *models.GitHubRepo) error {
 
 func (r *GitHubRepository) SaveRepo(repo *models.GitHubRepo) error {
 	return r.db.Save(repo).Error
+}
+
+// UpdateRepoSyncState writes the sync's state of an existing repo. Like
+// UpdateConnectionSyncState it never inserts and leaves the columns the user sets
+// (project, branch, name) alone.
+func (r *GitHubRepository) UpdateRepoSyncState(repo *models.GitHubRepo) error {
+	return r.db.Model(&models.GitHubRepo{}).Where("id = ? AND user_id = ?", repo.ID, repo.UserID).Updates(map[string]interface{}{
+		"commits_etag":         repo.CommitsETag,
+		"commits_synced_at":    repo.CommitsSyncedAt,
+		"commits_history_next": repo.CommitsHistoryNext,
+		"pulls_etag":           repo.PullsETag,
+		"pulls_synced_at":      repo.PullsSyncedAt,
+		"pulls_history_next":   repo.PullsHistoryNext,
+		"last_sync_at":         repo.LastSyncAt,
+		"last_error":           repo.LastError,
+	}).Error
 }
 
 // DeleteRepo removes a repo with its commits and pull requests. Done by hand rather

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"strings"
@@ -44,7 +45,70 @@ type GitHubService struct {
 	apiURL       string
 	now          func() time.Time
 	dispatch     func(func())
-	locks        sync.Map
+	locks        sync.Map // user id -> *githubUserSync
+}
+
+// githubUserSync serialises everything that writes one user's GitHub rows: a sync,
+// Connect, Disconnect and SetRepos. Without it a sync that loaded the rows before a
+// disconnect would write them back afterwards. A user's change stops a running sync
+// instead of waiting minutes for it.
+type githubUserSync struct {
+	mu sync.Mutex // held by a sync or a change
+
+	ctl      sync.Mutex         // guards cancel and stopping
+	cancel   context.CancelFunc // stops the running sync; nil when none runs
+	stopping int                // changes waiting for mu; a sync starting meanwhile does not run
+}
+
+func (srv *GitHubService) userSync(userId string) *githubUserSync {
+	state, _ := srv.locks.LoadOrStore(userId, &githubUserSync{})
+	return state.(*githubUserSync)
+}
+
+// lockForChange stops a running sync of the user, waits until it has returned and
+// keeps it from starting again until the returned unlock is called.
+func (srv *GitHubService) lockForChange(userId string) (unlock func()) {
+	state := srv.userSync(userId)
+	state.ctl.Lock()
+	state.stopping++
+	if state.cancel != nil {
+		state.cancel()
+	}
+	state.ctl.Unlock()
+
+	state.mu.Lock()
+
+	state.ctl.Lock()
+	state.stopping--
+	state.ctl.Unlock()
+	return state.mu.Unlock
+}
+
+// startSync takes the user's lock for a sync. It returns false when a sync or a change
+// already holds it or a change is waiting for it.
+func (srv *GitHubService) startSync(userId string) (context.Context, func(), bool) {
+	state := srv.userSync(userId)
+	if !state.mu.TryLock() {
+		return nil, nil, false
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	state.ctl.Lock()
+	if state.stopping > 0 {
+		state.ctl.Unlock()
+		cancel()
+		state.mu.Unlock()
+		return nil, nil, false
+	}
+	state.cancel = cancel
+	state.ctl.Unlock()
+
+	return ctx, func() {
+		state.ctl.Lock()
+		state.cancel = nil
+		state.ctl.Unlock()
+		cancel()
+		state.mu.Unlock()
+	}, true
 }
 
 func NewGitHubService(repository repositories.IGitHubRepository) *GitHubService {
@@ -97,16 +161,23 @@ func (srv *GitHubService) SyncAll() {
 	}
 }
 
-// RequestSync queues a sync of one user.
+// RequestSync queues a sync of one user. The job recovers from a panic (upstream's
+// utils.WithRecovery), which would otherwise stop the server.
 func (srv *GitHubService) RequestSync(userId string) {
 	srv.dispatch(func() {
-		if err := srv.SyncUser(userId); err != nil {
-			if errors.Is(err, ErrGitHubTokenUnreadable) {
-				slog.Debug("skipping github sync, token unreadable", "userID", userId)
-				return
+		_ = utils.WithRecovery(func(...interface{}) {
+			if err := srv.SyncUser(userId); err != nil {
+				if errors.Is(err, ErrGitHubTokenUnreadable) {
+					slog.Debug("skipping github sync, token unreadable", "userID", userId)
+					return
+				}
+				if errors.Is(err, context.Canceled) {
+					slog.Debug("github sync stopped for a change of the user's connection or repos", "userID", userId)
+					return
+				}
+				slog.Warn("github sync failed", "userID", userId, "error", err)
 			}
-			slog.Warn("github sync failed", "userID", userId, "error", err)
-		}
+		})
 	})
 }
 
@@ -144,11 +215,25 @@ func (srv *GitHubService) Connect(userId, token string) (*models.GitHubConnectio
 		return nil, err
 	}
 
+	conn, err := srv.connect(userId, user.Login, sealed)
+	if err != nil {
+		return nil, err
+	}
+	srv.RequestSync(userId)
+	return conn, nil
+}
+
+// connect stores the connection while no sync runs: connecting another account
+// deletes the old data, which a running sync would write back.
+func (srv *GitHubService) connect(userId, login, sealed string) (*models.GitHubConnection, error) {
+	unlock := srv.lockForChange(userId)
+	defer unlock()
+
 	conn, err := srv.repository.GetConnection(userId)
 	if err != nil {
 		return nil, err
 	}
-	if conn != nil && !strings.EqualFold(conn.Login, user.Login) {
+	if conn != nil && !strings.EqualFold(conn.Login, login) {
 		if err := srv.repository.DeleteUserData(userId); err != nil {
 			return nil, err
 		}
@@ -157,7 +242,7 @@ func (srv *GitHubService) Connect(userId, token string) (*models.GitHubConnectio
 	if conn == nil {
 		conn = &models.GitHubConnection{UserID: userId, CreatedAt: models.CustomTime(srv.now())}
 	}
-	conn.Login = user.Login
+	conn.Login = login
 	conn.TokenSealed = sealed
 	conn.Status = models.GitHubStatusOK
 	conn.LastError = ""
@@ -165,12 +250,14 @@ func (srv *GitHubService) Connect(userId, token string) (*models.GitHubConnectio
 	if err := srv.repository.SaveConnection(conn); err != nil {
 		return nil, err
 	}
-	srv.RequestSync(userId)
 	return conn, nil
 }
 
-// Disconnect deletes the token and everything synced from GitHub for the user.
+// Disconnect deletes the token and everything synced from GitHub for the user. A
+// running sync is stopped first and has returned before anything is deleted.
 func (srv *GitHubService) Disconnect(userId string) error {
+	unlock := srv.lockForChange(userId)
+	defer unlock()
 	return srv.repository.DeleteUserData(userId)
 }
 
@@ -194,7 +281,19 @@ func (srv *GitHubService) GetRepos(userId string) ([]*models.GitHubRepo, error) 
 
 // SetRepos replaces the user's picked repos. Every picked repo must be visible to
 // the token; repos no longer picked are removed with their commits and pull requests.
+// A running sync is stopped first, so it cannot write a removed repo back.
 func (srv *GitHubService) SetRepos(userId string, selections []models.GitHubRepoSelection) ([]*models.GitHubRepo, error) {
+	unlock := srv.lockForChange(userId)
+	repos, err := srv.setRepos(userId, selections)
+	unlock()
+	if err != nil {
+		return nil, err
+	}
+	srv.RequestSync(userId) // after unlock, or the queued sync finds the lock taken
+	return repos, nil
+}
+
+func (srv *GitHubService) setRepos(userId string, selections []models.GitHubRepoSelection) ([]*models.GitHubRepo, error) {
 	available, err := srv.ListAvailableRepos(userId)
 	if err != nil {
 		return nil, err
@@ -259,7 +358,6 @@ func (srv *GitHubService) SetRepos(userId string, selections []models.GitHubRepo
 		}
 	}
 
-	srv.RequestSync(userId)
 	return srv.repository.GetRepos(userId)
 }
 
@@ -278,12 +376,14 @@ func (srv *GitHubService) GetPullRequestsWithin(userId string, from, to time.Tim
 // SyncUser fetches new commits, pull requests and line counts for every picked repo
 // of the user. It does nothing while the token is known to be invalid or the rate
 // limit pause is running, and never runs twice at the same time for one user.
+// Connect, Disconnect and SetRepos stop it (context.Canceled); it then writes no state
+// back. Its write-backs only update rows that still exist.
 func (srv *GitHubService) SyncUser(userId string) error {
-	lock, _ := srv.locks.LoadOrStore(userId, &sync.Mutex{})
-	if !lock.(*sync.Mutex).TryLock() {
+	ctx, done, ok := srv.startSync(userId)
+	if !ok {
 		return nil
 	}
-	defer lock.(*sync.Mutex).Unlock()
+	defer done()
 
 	if srv.KeyStatus() != config.SecretsKeyOK {
 		return ErrGitHubDisabled
@@ -303,6 +403,7 @@ func (srv *GitHubService) SyncUser(userId string) error {
 		return err
 	}
 	client := newGitHubClient(srv.apiURL, token)
+	client.ctx = ctx
 
 	repos, err := srv.repository.GetRepos(userId)
 	if err != nil {
@@ -310,7 +411,13 @@ func (srv *GitHubService) SyncUser(userId string) error {
 	}
 	var problems []string
 	for _, repo := range repos {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		err := srv.syncRepo(client, conn.Login, repo)
+		if ctx.Err() != nil {
+			return ctx.Err() // stopped: the change that stopped it owns these rows now
+		}
 		now := models.CustomTime(srv.now())
 		repo.LastSyncAt = &now
 		repo.LastError = ""
@@ -318,7 +425,7 @@ func (srv *GitHubService) SyncUser(userId string) error {
 			repo.LastError = truncate(err.Error(), githubTextMaxLength)
 			problems = append(problems, repo.FullName+": "+err.Error())
 		}
-		if saveErr := srv.repository.SaveRepo(repo); saveErr != nil {
+		if saveErr := srv.repository.UpdateRepoSyncState(repo); saveErr != nil {
 			return saveErr
 		}
 		if isAccountError(err) {
@@ -331,7 +438,7 @@ func (srv *GitHubService) SyncUser(userId string) error {
 	conn.LastSyncAt = &now
 	conn.PausedUntil = nil
 	conn.LastError = truncate(strings.Join(problems, "; "), githubTextMaxLength)
-	return srv.repository.SaveConnection(conn)
+	return srv.repository.UpdateConnectionSyncState(conn)
 }
 
 func (srv *GitHubService) syncRepo(client *githubClient, login string, repo *models.GitHubRepo) error {
@@ -629,7 +736,8 @@ func (srv *GitHubService) recordFailure(conn *models.GitHubConnection, err error
 	default:
 		return
 	}
-	if saveErr := srv.repository.SaveConnection(conn); saveErr != nil {
+	// Update only: the user may have disconnected meanwhile.
+	if saveErr := srv.repository.UpdateConnectionSyncState(conn); saveErr != nil {
 		config.Log().Error("failed to save github connection state", "userID", conn.UserID, "error", saveErr)
 	}
 }

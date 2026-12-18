@@ -22,6 +22,10 @@ const (
 
 var aggregationLock = sync.Mutex{}
 
+// ErrAggregationInProgress means another aggregation holds the lock for at least one of
+// the requested users (e.g. the nightly run); nothing was aggregated.
+var ErrAggregationInProgress = errors.New("aggregation already in progress for at least one of the requested users")
+
 type AggregationService struct {
 	config                *config.Config
 	userService           IUserService
@@ -312,19 +316,19 @@ func (srv *AggregationService) lockUsers(userIds datastructure.Set[string]) erro
 
 	if userIds == nil || userIds.IsEmpty() {
 		if srv.inProgressAll || !srv.inProgress.IsEmpty() {
-			return errors.New("aggregation already in progress for at least of the requested users")
+			return ErrAggregationInProgress
 		}
 		srv.inProgressAll = true
 		return nil
 	}
 
 	if srv.inProgressAll {
-		return errors.New("aggregation already in progress for at least of the requested users")
+		return ErrAggregationInProgress
 	}
 
 	for uid := range userIds {
 		if srv.inProgress.Contain(uid) {
-			return errors.New("aggregation already in progress for at least of the request users")
+			return ErrAggregationInProgress
 		}
 	}
 	srv.inProgress = srv.inProgress.Union(userIds)

@@ -10,6 +10,7 @@ import (
 	"github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/mocks"
 	"github.com/muety/wakapi/models"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -323,4 +324,43 @@ func (suite *UserServiceTestSuite) createSut() (*UserService, *hub.Hub) {
 	eventBus := hub.New()
 	config.SetEventBus(eventBus)
 	return NewUserService(suite.KeyValueService, suite.MailService, suite.ApiKeyService, suite.UserRepo), eventBus
+}
+
+// A long job (the WakaTime import) holds a copy of the user from when it started.
+// Writing that copy back would undo every change made since, so only has_data is set.
+func (suite *UserServiceTestSuite) TestUserService_SetHasData_WritesOnlyTheFlag() {
+	sut := NewUserService(suite.KeyValueService, suite.MailService, suite.ApiKeyService, suite.UserRepo)
+	suite.UserRepo.On("FindOne", models.User{ID: TestUserID}).Return(&models.User{ID: TestUserID, ApiKey: "new-key"}, nil)
+	suite.UserRepo.On("UpdateField", &models.User{ID: TestUserID}, "has_data", true).Return(&models.User{ID: TestUserID, HasData: true}, nil)
+
+	stale := &models.User{ID: TestUserID, ApiKey: "old-key"}
+	suite.NoError(sut.SetHasData(stale))
+
+	suite.UserRepo.AssertCalled(suite.T(), "UpdateField", &models.User{ID: TestUserID}, "has_data", true)
+	suite.UserRepo.AssertNotCalled(suite.T(), "Update", mock.Anything)
+	suite.Equal("old-key", stale.ApiKey, "the caller's copy is not touched")
+}
+
+// Set already (e.g. by a heartbeat that came in during the import): nothing to write.
+func (suite *UserServiceTestSuite) TestUserService_SetHasData_SkipsAUserWithData() {
+	sut := NewUserService(suite.KeyValueService, suite.MailService, suite.ApiKeyService, suite.UserRepo)
+	suite.UserRepo.On("FindOne", models.User{ID: TestUserID}).Return(&models.User{ID: TestUserID, HasData: true}, nil)
+
+	suite.NoError(sut.SetHasData(&models.User{ID: TestUserID}))
+
+	suite.UserRepo.AssertNotCalled(suite.T(), "UpdateField", mock.Anything, mock.Anything, mock.Anything)
+}
+
+// The cached copy of the user must not keep has_data = false.
+func (suite *UserServiceTestSuite) TestUserService_SetHasData_FlushesTheCachedUser() {
+	sut := NewUserService(suite.KeyValueService, suite.MailService, suite.ApiKeyService, suite.UserRepo)
+	suite.UserRepo.On("FindOne", models.User{ID: TestUserID}).Return(&models.User{ID: TestUserID}, nil).Once()
+	_, err := sut.GetUserById(TestUserID)
+	suite.Require().NoError(err)
+	suite.UserRepo.On("FindOne", models.User{ID: TestUserID}).Return(&models.User{ID: TestUserID}, nil).Once()
+	suite.UserRepo.On("UpdateField", &models.User{ID: TestUserID}, "has_data", true).Return(&models.User{ID: TestUserID, HasData: true}, nil)
+
+	suite.Require().NoError(sut.SetHasData(&models.User{ID: TestUserID}))
+
+	suite.Nil(sut.cache.Get("id_" + TestUserID))
 }

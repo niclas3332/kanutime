@@ -335,6 +335,25 @@ func (srv *UserService) Update(user *models.User) (*models.User, error) {
 	return srv.repository.Update(user)
 }
 
+// SetHasData sets only the has_data column. A long job (the WakaTime import) holds a
+// copy of the user from when it started; Update with that copy would write back every
+// other field as it was then and undo changes made meanwhile.
+func (srv *UserService) SetHasData(user *models.User) error {
+	defer srv.FlushUserCache(user.ID)
+
+	current, err := srv.repository.FindOne(models.User{ID: user.ID})
+	if err != nil {
+		return err
+	}
+	if current.HasData {
+		return nil
+	}
+	// A fresh struct, because gorm writes the new value into the model it is given and
+	// the caller's copy may be shared through the cache.
+	_, err = srv.repository.UpdateField(&models.User{ID: user.ID}, "has_data", true)
+	return err
+}
+
 func (srv *UserService) ChangeUserId(user *models.User, newUserId string) (*models.User, error) {
 	if !srv.checkUpdateCascade() {
 		return nil, errors.New("sqlite database too old to perform user id change consistently")

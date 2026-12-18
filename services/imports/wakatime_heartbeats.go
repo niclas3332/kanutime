@@ -19,7 +19,6 @@ import (
 	"github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/models"
 	wakatime "github.com/muety/wakapi/models/compat/wakatime/v1"
-	"go.uber.org/atomic"
 )
 
 const OriginWakatime = "wakatime"
@@ -51,6 +50,9 @@ func (w *WakatimeHeartbeatsImporter) Import(user *models.User, minFrom time.Time
 	out := make(chan *models.Heartbeat)
 
 	process := func(user *models.User, minFrom time.Time, maxTo time.Time, out chan *models.Heartbeat) {
+		// The caller reads until the stream is closed, so it is closed on every way out
+		// (an early return used to leave the import hanging forever).
+		defer close(out)
 		slog.Info("running wakatime import for user", "userID", user.ID)
 
 		baseUrl := user.WakaTimeURL(config.WakatimeApiUrl)
@@ -88,7 +90,6 @@ func (w *WakatimeHeartbeatsImporter) Import(user *models.User, minFrom time.Time
 
 		days := generateDays(startDate, endDate)
 
-		c := atomic.NewUint32(uint32(len(days)))
 		wp := pond.NewPool(maxWorkers)
 
 		for _, d := range days {
@@ -110,10 +111,6 @@ func (w *WakatimeHeartbeatsImporter) Import(user *models.User, minFrom time.Time
 					}
 					out <- hb
 				}
-
-				if c.Dec() == 0 {
-					close(out)
-				}
 			})
 		}
 
@@ -129,6 +126,7 @@ func (w *WakatimeHeartbeatsImporter) Import(user *models.User, minFrom time.Time
 		process(user, minFrom, maxTo, out)
 	}); err != nil {
 		config.Log().Error("failed to dispatch wakatime import job for user", "userID", user.ID, "error", err)
+		close(out)
 	}
 
 	return out, nil
