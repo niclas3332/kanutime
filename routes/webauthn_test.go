@@ -2,6 +2,7 @@ package routes
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,16 +20,20 @@ import (
 	"github.com/muety/wakapi/middlewares"
 	"github.com/muety/wakapi/mocks"
 	"github.com/muety/wakapi/models"
+	uiRoutes "github.com/muety/wakapi/routes/api/ui"
 	"github.com/muety/wakapi/utils"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
 )
 
+// Passkeys are registered and deleted through the settings api of the app
+// (/api/ui/webauthn/...) since the server-rendered settings page is gone; the login
+// still happens on the server-rendered login page. This suite covers both halves.
 type WebAuthnTestSuite struct {
 	suite.Suite
 	Router                 *chi.Mux
 	RP                     virtualwebauthn.RelyingParty
-	SettingsHandler        *SettingsHandler
+	SettingsHandler        *uiRoutes.SettingsHandler
 	LoginHandler           *LoginHandler
 	AliasService           *mocks.AliasServiceMock
 	UserService            *mocks.UserServiceMock
@@ -67,7 +72,7 @@ func (suite *WebAuthnTestSuite) BeforeTest(suiteName, testName string) {
 	suite.ProjectLabelService = new(mocks.ProjectLabelServiceMock)
 	suite.ApiKeyService = new(mocks.MockApiKeyService)
 	suite.LanguageMappingService = new(mocks.LanguageMappingServiceMock)
-	suite.SettingsHandler = NewSettingsHandler(suite.UserService, suite.HeartbeatService, nil, nil, suite.AliasService, nil, suite.LanguageMappingService, suite.ProjectLabelService, nil, nil, suite.ApiKeyService, suite.WebauthnService, mocks.NewStaticBrandingServiceMock(&models.Branding{}))
+	suite.SettingsHandler = uiRoutes.NewSettingsHandler(suite.UserService, suite.HeartbeatService, nil, nil, suite.AliasService, nil, suite.LanguageMappingService, suite.ProjectLabelService, nil, nil, suite.ApiKeyService, suite.WebauthnService, mocks.NewStaticBrandingServiceMock(&models.Branding{}))
 	suite.LoginHandler = NewLoginHandler(suite.UserService, nil, nil, suite.WebauthnService)
 	Init() // load templates
 
@@ -84,7 +89,11 @@ func (suite *WebAuthnTestSuite) BeforeTest(suiteName, testName string) {
 
 	suite.Router = chi.NewRouter()
 	suite.Router.Use(middlewares.NewSharedDataMiddleware())
-	suite.SettingsHandler.RegisterRoutes(suite.Router)
+	// Wired like main.go: the ui api sits behind its own auth and csrf middleware.
+	uiApiRouter := chi.NewRouter()
+	uiApiRouter.Use(uiRoutes.NewAuthMiddleware(suite.UserService).Handler, middlewares.NewCsrfMiddleware().Handler)
+	suite.SettingsHandler.RegisterRoutes(uiApiRouter)
+	suite.Router.Mount("/api/ui", uiApiRouter)
 	suite.LoginHandler.RegisterRoutes(suite.Router)
 }
 
@@ -155,7 +164,7 @@ func (suite *WebAuthnTestSuite) TestWebauthn_RegisterDeniedForNonLocalUsers() {
 	cookies := suite.getLoginCookies(suite.UserNonLocal.ID, suite.UserNonLocal.ID+"_password")
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/settings/webauthn/options", nil)
+	req := httptest.NewRequest(http.MethodGet, webauthnRegistrationOptionsPath, nil)
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}
@@ -167,7 +176,7 @@ func (suite *WebAuthnTestSuite) TestWebauthn_RegisterDeniedForNonLocalUsers() {
 	suite.UserService.AssertExpectations(suite.T())
 	suite.WebauthnService.AssertExpectations(suite.T())
 
-	suite.Contains(string(body), "webauthn is only available for local users")
+	suite.Contains(string(body), "passkeys are only available for local accounts")
 	suite.Equal(http.StatusBadRequest, res.StatusCode)
 }
 
@@ -178,7 +187,7 @@ func (suite *WebAuthnTestSuite) TestWebauthn_OptionsDeniedWhenDisabled() {
 	config.WebAuthn = nil // simulate initialization being skipped when disabled
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/settings/webauthn/options", nil)
+	req := httptest.NewRequest(http.MethodGet, webauthnRegistrationOptionsPath, nil)
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}
@@ -189,7 +198,7 @@ func (suite *WebAuthnTestSuite) TestWebauthn_OptionsDeniedWhenDisabled() {
 	defer res.Body.Close()
 
 	suite.Equal(http.StatusForbidden, res.StatusCode)
-	suite.Contains(string(body), "webauthn is disabled on this server")
+	suite.Contains(string(body), "passkeys are disabled on this server")
 }
 
 func (suite *WebAuthnTestSuite) TestWebauthn_RegisterAndLogin() {
@@ -290,8 +299,8 @@ func (suite *WebAuthnTestSuite) TestWebauthn_RegisterDuplicateAuthenticatorNameD
 		&suite.Authenticator1,
 		suite.Credential1,
 		cookieUserA,
-		http.StatusBadRequest,
-		"authenticator name already in use",
+		http.StatusConflict,
+		"you already have a passkey with that name",
 	)
 	suite.Equal(before, len(suite.UserA.Credentials))
 
@@ -399,9 +408,25 @@ func (suite *WebAuthnTestSuite) TestWebauthn_LoginSuccessThenTimeoutThenFail() {
 	suite.WebauthnService.AssertExpectations(suite.T())
 }
 
+const (
+	webauthnRegistrationOptionsPath = "/api/ui/webauthn/registration-options"
+	webauthnCredentialsPath         = "/api/ui/webauthn/credentials"
+)
+
+// newUiApiRequest builds a mutation the way the app sends it: json plus the csrf header.
+func newUiApiRequest(method, path string, body []byte, cookies []*http.Cookie) *http.Request {
+	req := httptest.NewRequest(method, path, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(middlewares.CsrfHeader, "1")
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	return req
+}
+
 func (suite *WebAuthnTestSuite) getRegisterOption(cookies []*http.Cookie) (string, []*http.Cookie) {
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/settings/webauthn/options", nil)
+	req := httptest.NewRequest(http.MethodGet, webauthnRegistrationOptionsPath, nil)
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}
@@ -416,7 +441,7 @@ func (suite *WebAuthnTestSuite) getRegisterOption(cookies []*http.Cookie) (strin
 }
 
 func (suite *WebAuthnTestSuite) registerAuthenticator(user *models.User, name string, authenticator *virtualwebauthn.Authenticator, credential *virtualwebauthn.Credential, cookies []*http.Cookie) {
-	suite.registerAuthenticatorExpect(user, name, authenticator, credential, cookies, http.StatusOK, "webauthn authenticator added successfully")
+	suite.registerAuthenticatorExpect(user, name, authenticator, credential, cookies, http.StatusCreated, "Passkey added.")
 }
 
 func (suite *WebAuthnTestSuite) registerAuthenticatorExpect(user *models.User, name string, authenticator *virtualwebauthn.Authenticator, credential *virtualwebauthn.Credential, cookies []*http.Cookie, expectedStatus int, expectedText string) {
@@ -428,17 +453,13 @@ func (suite *WebAuthnTestSuite) registerAuthenticatorExpect(user *models.User, n
 	attestationResponse := virtualwebauthn.CreateAttestationResponse(suite.RP, *authenticator, *credential, *parsedAttestationOptions)
 	authenticator.AddCredential(*credential)
 
-	reqBody := url.Values{
-		"action":             {"webauthn_add"},
-		"credential_json":    {attestationResponse},
-		"authenticator_name": {name},
-	}
+	reqBody, err := json.Marshal(map[string]string{
+		"name":       name,
+		"credential": attestationResponse,
+	})
+	suite.NoError(err)
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/settings", strings.NewReader(reqBody.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	for _, c := range cookies {
-		req.AddCookie(c)
-	}
+	req := newUiApiRequest(http.MethodPost, webauthnCredentialsPath, reqBody, cookies)
 
 	suite.Router.ServeHTTP(rec, req)
 	body, _ := io.ReadAll(rec.Result().Body)
@@ -448,16 +469,8 @@ func (suite *WebAuthnTestSuite) registerAuthenticatorExpect(user *models.User, n
 }
 
 func (suite *WebAuthnTestSuite) deleteAuthenticator(name string, cookies []*http.Cookie) {
-	reqBody := url.Values{
-		"action":          {"webauthn_delete"},
-		"credential_name": {name},
-	}
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/settings", strings.NewReader(reqBody.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	for _, c := range cookies {
-		req.AddCookie(c)
-	}
+	req := newUiApiRequest(http.MethodDelete, webauthnCredentialsPath+"/"+url.PathEscape(name), nil, cookies)
 
 	suite.Router.ServeHTTP(rec, req)
 	res := rec.Result()
@@ -513,8 +526,10 @@ func (suite *WebAuthnTestSuite) tryLogin(authenticator *virtualwebauthn.Authenti
 		}
 		suite.NotEmpty(expectedAuthenticatorName)
 
+		// The fresh session can list its passkeys, which is what the settings page shows.
+		suite.WebauthnService.On("GetCredentialsByUser", expectedUser).Return(expectedUser.Credentials, nil).Once()
 		settingsRec := httptest.NewRecorder()
-		settingsReq := httptest.NewRequest(http.MethodGet, "/settings", nil)
+		settingsReq := httptest.NewRequest(http.MethodGet, webauthnCredentialsPath, nil)
 		for _, c := range loginCookies {
 			settingsReq.AddCookie(c)
 		}

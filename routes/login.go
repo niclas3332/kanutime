@@ -17,6 +17,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	conf "github.com/muety/wakapi/config"
+	"github.com/muety/wakapi/i18n"
 	"github.com/muety/wakapi/middlewares"
 	"github.com/muety/wakapi/models"
 	"github.com/muety/wakapi/models/view"
@@ -624,7 +625,7 @@ func (h *LoginHandler) buildViewModel(r *http.Request, w http.ResponseWriter, wi
 	numUsers, _ := h.userSrvc.Count()
 
 	vm := &view.LoginViewModel{
-		SharedViewModel:  view.NewSharedViewModel(h.config, nil),
+		SharedViewModel:  view.NewSharedViewModel(h.config, nil).WithLang(i18n.FromRequest(r)),
 		TotalUsers:       int(numUsers),
 		AllowSignup:      h.config.IsDev() || h.config.Security.AllowSignup,
 		InviteCode:       r.URL.Query().Get("invite"),

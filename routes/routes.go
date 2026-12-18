@@ -1,11 +1,13 @@
 package routes
 
 import (
+	"fmt"
 	"html/template"
 	"strings"
 
 	"github.com/duke-git/lancet/v2/strutil"
 	"github.com/muety/wakapi/helpers"
+	"github.com/muety/wakapi/i18n"
 
 	"github.com/duke-git/lancet/v2/datetime"
 	"github.com/muety/wakapi/config"
@@ -61,6 +63,9 @@ func DefaultTemplateFuncs() template.FuncMap {
 		"strslice":       utils.SubSlice[string],
 		"typeName":       typeName,
 		"brand":          currentBranding,
+		"t":              translate,
+		"tHTML":          translateHTML,
+		"msg":            i18n.Message,
 		"isDev": func() bool {
 			return config.Get().IsDev()
 		},
@@ -99,6 +104,24 @@ func DefaultTemplateFuncs() template.FuncMap {
 			return config.WakatimeApiUrl
 		},
 	}
+}
+
+// translate is i18n.T for templates: {{ t .Lang "Hello {name}" "name" .User.ID }}.
+// The values may be of any type, so numbers can be passed as they are.
+func translate(lang i18n.Lang, text string, args ...any) string {
+	return i18n.T(lang, text, stringArgs(args)...)
+}
+
+func translateHTML(lang i18n.Lang, text string, args ...any) template.HTML {
+	return i18n.HTML(lang, text, stringArgs(args)...)
+}
+
+func stringArgs(args []any) []string {
+	out := make([]string, len(args))
+	for i, arg := range args {
+		out[i] = fmt.Sprint(arg)
+	}
+	return out
 }
 
 func typeName(t uint8) string {

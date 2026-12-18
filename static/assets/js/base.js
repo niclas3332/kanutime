@@ -35,3 +35,20 @@ window.addEventListener('load', () => {
         e.innerHTML = e.innerHTML.replace('%s', strippedUrl)
     })
 })
+
+// Language switch in the footer. Stores the choice where the app keeps it
+// (localStorage) and where the server reads it (cookie), see frontend/src/i18n/index.ts.
+document.addEventListener('click', event => {
+    const link = event.target.closest('[data-language]')
+    if (!link) return
+    event.preventDefault()
+    const language = link.dataset.language
+    const path = new URL(document.baseURI).pathname.replace(/\/$/, '') || '/'
+    try {
+        localStorage.setItem('kanutime_language', language)
+    } catch (e) {
+        // storage blocked: the cookie alone still switches the server pages
+    }
+    document.cookie = `kanutime_language=${language}; path=${path}; SameSite=Lax; max-age=${60 * 60 * 24 * 365}`
+    location.reload()
+})

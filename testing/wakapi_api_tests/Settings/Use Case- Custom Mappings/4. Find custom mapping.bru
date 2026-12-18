@@ -1,0 +1,35 @@
+meta {
+  name: 4. Find custom mapping
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{BASE_URL}}/api/ui/language-mappings
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("Mapping from step 2 is listed", function () {
+      const mapping = res.body.find(m => m.extension === 'go');
+      expect(mapping).to.not.be.undefined;
+      expect(mapping.language).to.eql('Gogo');
+  });
+}
+
+script:post-response {
+  const mapping = (res.body || []).find(m => m.extension === 'go');
+  if (mapping) {
+    bru.setVar('mappingId', mapping.id);
+  }
+}
+
+docs {
+  Deleting goes by the mapping's id, which the database assigns. Read it from the list
+  instead of guessing it.
+}

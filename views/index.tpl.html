@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ .Lang }}">
 
 {{ template "head.tpl.html" . }}
 
@@ -11,89 +11,79 @@
 
 {{ template "login-btn.tpl.html" . }}
 
-<main class="mt-10 px-4 md:px-10 lg:px-24 grow flex justify-center w-full">
-    <div class="flex flex-col text-white">
+<main class="mt-10 px-0 sm:px-4 md:px-10 lg:px-16 grow flex justify-center w-full">
+    <div class="flex flex-col text-foreground min-w-0">
         {{ if and .Newsbox .Newsbox.Text }}
         <div class="mb-14 -mt-4 newsbox newsbox-{{ .Newsbox.Type }}">
             {{ .Newsbox.Text | htmlSafe }}
         </div>
         {{ end }}
 
-        <h1 class="text-8xl font-extrabold tracking-tight antialiased text-center mb-10 leading-snug">Keep Track of<br><span
-                class="text-accent">Your</span> Coding Time</h1>
-        <p class="text-center text-secondary text-xl my-2">{{ (brand).InstanceName }} keeps track of the time you spend
-            coding: projects, languages, editors and AI agents.<br>Self-hosted and WakaTime-compatible, built on the
-            open-source wakapi.</p>
+        <h1 class="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight antialiased text-center mb-8 leading-tight break-words [hyphens:auto]">{{ tHTML .Lang `Know where <span class="text-accent">your</span> coding time goes` }}</h1>
+        <p class="text-center text-secondary text-lg sm:text-xl my-2">{{ t .Lang "{name} tracks the time you spend coding – projects, languages, editors and AI agents – and tells you how it compares to before, what stood out, what the AI cost and which commits came out of it." "name" (brand).InstanceName }}</p>
+        <p class="text-center text-muted text-base my-2">{{ tHTML .Lang `Self-hosted and WakaTime-compatible. A fork of the open-source <a href="https://github.com/muety/wakapi" target="_blank" rel="noopener noreferrer" class="text-secondary underline hover:text-foreground">wakapi</a> by Ferdinand Mütsch.` }}</p>
 
-        <div class="flex justify-center mt-8 mb-4 space-x-2">
-            <a href="setup">
-                <button type="button"
-                        class="btn-primary"><span class="iconify inline" data-icon="ion:rocket"></span> Let's Go!
-                </button>
+        <div class="flex flex-wrap justify-center mt-8 mb-4 gap-2">
+            <a href="setup" class="btn-primary">
+                <span class="iconify inline" data-icon="ion:rocket"></span> {{ t .Lang "Get started" }}
             </a>
-            <a href="https://github.com/muety/wakapi#%EF%B8%8F-how-to-use" target="_blank" rel="noopener noreferrer">
-                <button type="button" class="btn-default"><span class="iconify inline" data-icon="heroicons-solid:server"></span> Get Your Own
-                </button>
+            <a href="https://github.com/niclas3332/kanutime#readme" target="_blank" rel="noopener noreferrer" class="btn-default">
+                <span class="iconify inline" data-icon="heroicons-solid:server"></span> {{ t .Lang "Host your own" }}
             </a>
-            <a href="https://github.com/sponsors/muety" target="_blank" rel="noopener noreferrer">
-                <button type="button" class="btn-default"><span class="iconify inline" data-icon="bx:bxs-heart"></span> Support Us
-                </button>
+            <a href="https://github.com/sponsors/muety" target="_blank" rel="noopener noreferrer" class="btn-default" title="{{ t .Lang "KanuTime is built on wakapi. Support its author." }}">
+                <span class="iconify inline" data-icon="bx:bxs-heart"></span> {{ t .Lang "Support wakapi" }}
             </a>
-            <a href="https://github.com/muety/wakapi" target="_blank" rel="noopener noreferrer">
-                <button type="button" class="btn-default">
-                    <span class="iconify inline text-white" data-icon="codicon:github-inverted"></span>
-                </button>
+            <a href="https://github.com/niclas3332/kanutime" target="_blank" rel="noopener noreferrer" class="btn-default" aria-label="GitHub">
+                <span class="iconify inline text-foreground" data-icon="codicon:github-inverted"></span>
             </a>
         </div>
 
-        <p class="text-center text-secondary text-md mt-4 mb-4">
-            This system has tracked a total of </span>
+        <p class="text-center text-secondary text-md mt-4 mb-4 leading-8">
+            {{ t .Lang "This instance has tracked a total of" }}
             {{ range $d := .TotalHours | printf "%d" | toRunes }}
-            <span class="bg-background rounded-sm p-1 border border-muted/50 font-mono text-secondary" style="margin: auto -1px;" title="{{ $.TotalHours }} hours (updated every hour)">{{ $d }}</span>
+            <span class="bg-background rounded-sm p-1 border border-muted/50 font-mono text-secondary" style="margin: auto -1px;" title="{{ t $.Lang "{n} hours (updated every hour)" "n" $.TotalHours }}">{{ $d }}</span>
             {{ end }}
-            <span class="mx-1">hours of coding from</span>
+            <span class="mx-1">{{ t .Lang "hours of coding from" }}</span>
             {{ range $d := .TotalUsers | printf "%d" | toRunes }}
-            <span class="bg-background rounded-sm p-1 border border-muted/50 font-mono text-secondary" style="margin: auto -1px;" title="{{ $.TotalUsers }} users (updated every hour)">{{ $d }}</span>
+            <span class="bg-background rounded-sm p-1 border border-muted/50 font-mono text-secondary" style="margin: auto -1px;" title="{{ t $.Lang "{n} users (updated every hour)" "n" $.TotalUsers }}">{{ $d }}</span>
             {{ end }}
-            <span class="ml-1">users.</span>
+            <span class="ml-1">{{ t .Lang "users." }}</span>
         </p>
 
         <div id="online-indicator" class="text-center text-secondary text-md font-semibold flex justify-center items-center gap-2">
             <div class="live-indicator"></div>
-            <span>{{ .CurrentlyOnline }} currently active users</span>
+            <span>{{ t .Lang "{n} currently active users" "n" .CurrentlyOnline }}</span>
         </div>
 
         <div class="flex justify-center my-8">
-            <img alt="App screenshot" src="assets/images/screenshot.webp" width="800px" height="513px" loading="lazy">
+            <img alt="{{ t .Lang "The KanuTime dashboard" }}" src="assets/images/screenshot.webp" width="1440" height="900" class="w-full max-w-4xl h-auto rounded-2xl border border-muted/30" loading="lazy">
         </div>
 
         <div class="flex flex-col items-center mt-10">
-            <h2 class="font-semibold text-3xl text-white m-0">Features</h2>
+            <h2 class="font-semibold text-3xl text-foreground m-0">{{ t .Lang "Features" }}</h2>
             <div class="mt-4 text-lg text-secondary">
-                <ul>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; 100 % free and open-source</li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; Built by developers for developers</li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; Fancy statistics and plots</li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; Public leaderboards</li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; Cool badges for readmes</li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; Weekly e-mail reports</li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; Intuitive REST API</li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; Compatible with <a href="https://wakatime.com" target="_blank" rel="noopener noreferrer" class="hover:text-foreground">Wakatime</a></li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; <a href="https://prometheus.io" target="_blank" rel="noopener noreferrer" class="hover:text-foreground">Prometheus</a> metrics</li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; Lightning fast</li>
-                    <li title="Wakapi.dev is hosted in Germany, none of your data will leave the EU"><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; GDPR-compliant</li>
-                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; Self-hosted</li>
+                <ul class="space-y-1">
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "Dashboard that compares every range with the one before and tells you what stood out" }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "AI coding: share of AI lines, tokens and cost per model and agent" }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "Sessions, calendar and goals" }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "GitHub commits and pull requests next to your coding time" }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "Shareable profile pages, SVG cards and badges for your readme" }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "Public leaderboards" }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "Weekly e-mail reports" }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ tHTML .Lang `Works with the <a href="https://wakatime.com/plugins" target="_blank" rel="noopener noreferrer" class="hover:text-foreground underline">WakaTime plugins</a> and their API` }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ tHTML .Lang `<a href="https://prometheus.io" target="_blank" rel="noopener noreferrer" class="hover:text-foreground underline">Prometheus</a> metrics` }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "In English and German" }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "Self-hosted: your data stays on your server" }}</li>
+                    <li><span class="iconify inline text-accent" data-icon="eva:checkmark-circle-2-fill"></span> &nbsp; {{ t .Lang "100 % free and open source" }}</li>
                 </ul>
             </div>
         </div>
 
         <div class="flex justify-center space-x-2 mt-12">
-            <img alt="License badge" loading="lazy"
+            <img alt="{{ t .Lang "License badge" }}" loading="lazy"
                  src="assets/images/badge_license.svg">
-            <img alt="Go version badge" loading="lazy"
+            <img alt="{{ t .Lang "Go version badge" }}" loading="lazy"
                  src="assets/images/badge_go.svg">
-            <img alt="Wakapi coding time badge" loading="lazy"
-                 src="https://img.shields.io/endpoint?color=%232F855A&style=flat-square&label=wakapi&url=https://wakapi.dev/api/compat/shields/v1/n1try/interval:any/project:wakapi">
         </div>
     </div>
 </main>

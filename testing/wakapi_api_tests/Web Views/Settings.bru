@@ -7,12 +7,17 @@ meta {
 get {
   url: {{BASE_URL}}/settings
   body: none
-  auth: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{WRITEUSER_TOKEN}}
 }
 
 assert {
-  res.status: eq 302
-  res.headers.location: endsWith /app/settings
+  res.status: eq 200
+  res.body: contains id="app"
+  res.headers['cache-control']: contains no-store
 }
 
 settings {

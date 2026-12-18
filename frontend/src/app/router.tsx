@@ -40,8 +40,8 @@ export const router = createBrowserRouter(
     },
   ],
   {
-    // The server owns the mount point. It differs from basePath while the app is
-    // staged alongside the legacy pages, and becomes equal to it at cutover.
+    // The server owns the mount point. Since the cutover it is the deployment's base
+    // path itself ("" or e.g. "/wakapi"); old /app/... urls redirect on the server.
     basename: serverConfig.appBase || '/',
   },
 )

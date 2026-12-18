@@ -2,11 +2,11 @@
   {{ if .LeaderboardEnabled }}
   <div class="mx-1">
     <a href="leaderboard" class="btn-default">
-      <span class="iconify inline" data-icon="fluent:data-bar-horizontal-24-filled"></span> &nbsp;Leaderboard</a>
+      <span class="iconify inline" data-icon="fluent:data-bar-horizontal-24-filled"></span><span class="hidden sm:inline"> &nbsp;{{ t .Lang "Leaderboard" }}</span></a>
   </div>
   {{ end }}
   <div class="mx-1">
     <a href="login" class="btn-primary">
-      <span class="iconify inline" data-icon="fluent:key-24-filled"></span> &nbsp;Login</a>
+      <span class="iconify inline" data-icon="fluent:key-24-filled"></span> &nbsp;{{ t .Lang "Log in" }}</a>
   </div>
 </div>

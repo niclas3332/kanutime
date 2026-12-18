@@ -3,6 +3,7 @@ package routes
 import (
 	"github.com/go-chi/chi/v5"
 	conf "github.com/muety/wakapi/config"
+	"github.com/muety/wakapi/i18n"
 	"github.com/muety/wakapi/models"
 	"github.com/muety/wakapi/models/view"
 	"github.com/muety/wakapi/services"
@@ -40,6 +41,6 @@ func (h *ImprintHandler) GetImprint(w http.ResponseWriter, r *http.Request) {
 
 func (h *ImprintHandler) buildViewModel(r *http.Request) *view.ImprintViewModel {
 	return &view.ImprintViewModel{
-		SharedViewModel: view.NewSharedViewModel(h.config, nil),
+		SharedViewModel: view.NewSharedViewModel(h.config, nil).WithLang(i18n.FromRequest(r)),
 	}
 }

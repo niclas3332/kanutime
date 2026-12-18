@@ -1,0 +1,41 @@
+meta {
+  name: Old app URL
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{BASE_URL}}/app/summary?interval=today
+  body: none
+  auth: bearer
+}
+
+params:query {
+  interval: today
+}
+
+auth:bearer {
+  token: {{WRITEUSER_TOKEN}}
+}
+
+assert {
+  res.status: eq 301
+  res.headers.location: endsWith /summary?interval=today
+}
+
+tests {
+  test("Redirect leaves /app behind", function () {
+      expect(res.headers.location).to.not.contain('/app/');
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+  followRedirects: false
+}
+
+docs {
+  The app ran below /app before the cutover. Bookmarks to it must keep working: a
+  permanent redirect to the same page without /app, with the query string kept.
+}

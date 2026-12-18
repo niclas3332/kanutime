@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ .Lang }}">
 
 {{ template "head.tpl.html" . }}
 
@@ -12,39 +12,35 @@
 {{ template "alerts.tpl.html" . }}
 
 <main class="mt-10 grow flex justify-center w-full">
-    <div class="grow max-w-lg mt-10">
+    <div class="grow max-w-lg mt-10 min-w-0">
         <div class="mb-8">
-            <h1 class="h1">Welcome!</h1>
-            <span class="text-secondary">Log in to continue using {{ (brand).InstanceName }}. First time? Check out the <a href="setup" class="text-foreground hover:text-secondary">setup instructions</a>.</span>
+            <h1 class="h1">{{ t .Lang "Welcome!" }}</h1>
+            <span class="text-secondary">{{ tHTML .Lang `Log in to continue using {name}. First time? Check out the <a href="setup" class="text-foreground underline hover:text-secondary">setup instructions</a>.` "name" (brand).InstanceName }}</span>
         </div>
         {{ if not .DisableLocalAuth }}
         <form action="login" method="post" class="mb-8">
-            <div class="font-semibold mb-2 text-secondary">Local Sign-On</div>
+            <div class="font-semibold mb-2 text-secondary">{{ t .Lang "Local Sign-On" }}</div>
             <div class="mb-4">
                 <input class="input-default"
                        type="text" id="username" autocomplete="username"
-                       name="username" placeholder="Username" minlength="1" required autofocus>
+                       name="username" placeholder="{{ t .Lang "Username" }}" aria-label="{{ t .Lang "Username" }}" minlength="1" required autofocus>
             </div>
             <div class="mb-4">
                 <input class="input-default"
                        type="password" id="password" autocomplete="current-password"
-                       name="password" placeholder="Password" minlength="6" required>
+                       name="password" placeholder="{{ t .Lang "Password" }}" aria-label="{{ t .Lang "Password" }}" minlength="6" required>
             </div>
-            <div class="flex justify-between items-center">
-                <a href="reset-password" class="text-muted text-sm">
-                    Forgot password?
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <a href="reset-password" class="text-secondary hover:text-foreground text-sm">
+                    {{ t .Lang "Forgot password?" }}
                 </a>
                 <div class="flex space-x-2">
                     {{ if .AllowSignup }}
-                    <a href="signup">
-                        <button type="button" class="btn-default">Sign up</button>
-                    </a>
+                    <a href="signup" class="btn-default">{{ t .Lang "Sign up" }}</a>
                     {{ else }}
-                    <a title="The administrator of this instance has disabled sign up.">
-                        <button type="button" class="btn-disabled" disabled> Sign up </button>
-                    </a>
+                    <button type="button" class="btn-disabled" disabled title="{{ t .Lang "The administrator of this instance has disabled sign up." }}">{{ t .Lang "Sign up" }}</button>
                     {{ end }}
-                    <button type="submit" class="btn-primary">Log in</button>
+                    <button type="submit" class="btn-primary">{{ t .Lang "Log in" }}</button>
                 </div>
             </div>
         </form>
@@ -52,12 +48,12 @@
 
         {{ if not .DisableWebAuthn }}
         <div class="mb-8">
-            <div class="font-semibold mb-2 text-secondary">WebAuthn Login</div>
+            <div class="font-semibold mb-2 text-secondary">{{ t .Lang "WebAuthn Login" }}</div>
             <form action="webauthn/login" method="post" class="mb-2">
                 <input type="hidden" name="assertion_json" id="webauthn_assertion_json">
-                <button type="button" class="btn-default w-full flex items-center justify-center" id="webauthn_login">
-                    <span class="iconify inline text-white text-base mr-1" data-icon="bi:key-fill"></span>
-                    Login with passkey
+                <button type="button" class="btn-default w-full flex items-center justify-center" id="webauthn_login" data-error="{{ t .Lang "WebAuthn authentication failed. Please try again or use your password." }}">
+                    <span class="iconify inline text-foreground text-base mr-1" data-icon="bi:key-fill"></span>
+                    {{ t .Lang "Login with passkey" }}
                 </button>
             </form>
         </div>
@@ -65,15 +61,13 @@
 
         {{ if len .OidcProviders }}
         <div>
-            <div class="font-semibold mb-2 text-secondary">Single Sign-On</div>
+            <div class="font-semibold mb-2 text-secondary">{{ t .Lang "Single Sign-On" }}</div>
             {{ range $provider := .OidcProviders }}
-            <a href="oidc/{{ $provider.Name | lower }}/login" class="block mb-2">
-                <button type="button" class="btn-default w-full flex items-center gap-2 justify-center">
-                    {{ if $.OidcProviderIcon $provider.Name }}
-                    <span class="iconify inline text-white text-base" data-icon="{{ ($.OidcProviderIcon $provider.Name) | urlSafe }}"></span>
-                    {{ end }}
-                    Login with {{ $provider.DisplayName }}
-                </button>
+            <a href="oidc/{{ $provider.Name | lower }}/login" class="btn-default w-full flex items-center gap-2 justify-center mb-2">
+                {{ if $.OidcProviderIcon $provider.Name }}
+                <span class="iconify inline text-foreground text-base" data-icon="{{ ($.OidcProviderIcon $provider.Name) | urlSafe }}"></span>
+                {{ end }}
+                {{ t $.Lang "Login with {provider}" "provider" $provider.DisplayName }}
             </a>
             {{ end }}
         </div>

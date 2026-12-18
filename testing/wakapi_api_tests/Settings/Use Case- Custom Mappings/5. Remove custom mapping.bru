@@ -1,0 +1,20 @@
+meta {
+  name: 5. Remove custom mapping
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{BASE_URL}}/api/ui/language-mappings/{{mappingId}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-Wakapi-Request: 1
+}
+
+assert {
+  res.status: eq 200
+  res('message'): eq Mapping deleted.
+}

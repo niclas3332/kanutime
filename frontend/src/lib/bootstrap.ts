@@ -5,8 +5,8 @@ export type ServerConfig = {
   /** Deployment prefix, e.g. "" or "/wakapi". Prefix for every api url. */
   basePath: string
   /**
-   * Where the client-side router is mounted. Differs from basePath while the app is
-   * staged next to the legacy pages, and becomes equal to it at cutover.
+   * Where the client-side router is mounted. Equal to basePath since the cutover; kept
+   * separate so the server stays the one that decides.
    */
   appBase: string
   version: string

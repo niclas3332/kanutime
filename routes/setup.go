@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	conf "github.com/muety/wakapi/config"
+	"github.com/muety/wakapi/i18n"
 	"github.com/muety/wakapi/middlewares"
 	"github.com/muety/wakapi/models/view"
 	"github.com/muety/wakapi/services"
@@ -48,7 +49,7 @@ func (h *SetupHandler) GetIndex(w http.ResponseWriter, r *http.Request) {
 func (h *SetupHandler) buildViewModel(r *http.Request, w http.ResponseWriter) *view.SetupViewModel {
 	return &view.SetupViewModel{
 		SharedLoggedInViewModel: view.SharedLoggedInViewModel{
-			SharedViewModel: view.NewSharedViewModel(h.config, nil),
+			SharedViewModel: view.NewSharedViewModel(h.config, nil).WithLang(i18n.FromRequest(r)),
 			User:            middlewares.GetPrincipal(r),
 		},
 	}

@@ -1,17 +1,18 @@
-<footer class="absolute inset-x-0 bottom-0 flex justify-between w-full text-muted mt-20 items-center gap-x-4 py-4 max-w-screen-xl mx-auto">
+<footer class="absolute inset-x-0 bottom-0 flex flex-col lg:flex-row justify-between w-full text-muted mt-20 items-center gap-x-4 gap-y-2 py-4 px-4 max-w-screen-xl mx-auto text-center lg:text-left">
     <div class="text-xs font-mono font-semibold">
         {{ getVersion }} @ {{ getDbType }}
     </div>
     <div class="font-semibold text-sm">
-        Made with &nbsp; <span class="iconify inline" data-icon="bi:heart-fill"></span>&nbsp; by <a href="https://muetsch.io" target="_blank" class="text-secondary hover:text-foreground">Ferdi</a>
+        {{ tHTML .Lang `{name} is a fork of <a href="https://github.com/muety/wakapi" target="_blank" rel="noreferrer noopener" class="text-secondary hover:text-foreground">wakapi</a> by Ferdinand Mütsch` "name" (brand).InstanceName }}
         <span>&nbsp;|&nbsp;</span>
-        Open source on &nbsp; <a href="https://github.com/muety/wakapi" target="_blank" rel="noreferrer noopener"><span class="iconify inline text-secondary hover:text-foreground" data-icon="codicon:github-inverted"></span></a>
-        {{ if eq getPublicUrl "https://wakapi.dev" }}
-        <span>&nbsp;|&nbsp;</span>
-        Hosted securely in &nbsp; <span class="iconify inline" data-icon="twemoji:flag-germany"></span>
-        {{ end }}
+        <a href="https://github.com/niclas3332/kanutime" target="_blank" rel="noreferrer noopener" class="text-secondary hover:text-foreground" title="{{ t .Lang "Source code on GitHub" }}"><span class="iconify inline" data-icon="codicon:github-inverted"></span></a>
     </div>
-    <div class="text-sm">
-        <a href="imprint" class="font-semibold hover:text-secondary">Imprint, Cookies & Data Privacy</a>
+    <div class="text-sm flex items-center gap-3">
+        <span class="font-semibold whitespace-nowrap" aria-label="{{ t .Lang "Language" }}">
+            <a href="#" data-language="en" class="{{ if eq .Lang "en" }}text-foreground{{ else }}hover:text-secondary{{ end }}" lang="en">EN</a>
+            <span aria-hidden="true">·</span>
+            <a href="#" data-language="de" class="{{ if eq .Lang "de" }}text-foreground{{ else }}hover:text-secondary{{ end }}" lang="de">DE</a>
+        </span>
+        <a href="imprint" class="font-semibold hover:text-secondary">{{ t .Lang "Imprint, Cookies & Data Privacy" }}</a>
     </div>
 </footer>
