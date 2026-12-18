@@ -46,12 +46,12 @@ ENV ENVIRONMENT=prod \
 COPY --from=build-env --chown=root:root /staging/app /app
 COPY --from=build-env --chown=nonroot:nonroot /staging/data /data
 
-LABEL org.opencontainers.image.url="https://github.com/muety/wakapi" \
-    org.opencontainers.image.documentation="https://github.com/muety/wakapi" \
-    org.opencontainers.image.source="https://github.com/muety/wakapi" \
-    org.opencontainers.image.title="Wakapi" \
+LABEL org.opencontainers.image.url="https://github.com/niclas3332/kanutime" \
+    org.opencontainers.image.documentation="https://github.com/niclas3332/kanutime" \
+    org.opencontainers.image.source="https://github.com/niclas3332/kanutime" \
+    org.opencontainers.image.title="KanuTime" \
     org.opencontainers.image.licenses="MIT" \
-    org.opencontainers.image.description="A minimalist, self-hosted WakaTime-compatible backend for coding statistics"
+    org.opencontainers.image.description="Self-hosted, WakaTime-compatible coding statistics with AI, goals, sessions and GitHub insights. A fork of wakapi."
 
 USER nonroot
 
