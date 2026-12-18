@@ -14,6 +14,7 @@ import type {
   LeaderboardResponse,
   Paged,
   ProjectItem,
+  SessionsResponse,
   SummaryResponse,
   TimelineResponse,
   WrappedResponse,
@@ -183,6 +184,29 @@ export function useCalendar(from: string, to: string) {
       }
     },
     placeholderData: (previous) => previous,
+  })
+}
+
+export function useSessions(params: Record<string, string>, page: number, pageSize: number) {
+  return useQuery({
+    queryKey: ['sessions', params, page, pageSize],
+    queryFn: async ({ signal }) => {
+      const data = await request<SessionsResponse>('/sessions', {
+        // page and page_size travel together, see useProjects.
+        params: { ...params, page: String(page), page_size: String(pageSize) },
+        signal,
+      })
+      return {
+        ...data,
+        items: data.items ?? [],
+        longest: data.longest ?? [],
+        days: data.days ?? [],
+        heatmap: data.heatmap ?? [],
+      }
+    },
+    // Paging keeps the aggregates on screen instead of flashing the whole page.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery && JSON.stringify(previousQuery.queryKey[1]) === JSON.stringify(params) ? previous : undefined,
   })
 }
 

@@ -11,6 +11,7 @@ import { WrappedPage } from '@/pages/Wrapped'
 import { AiOverviewPage } from '@/pages/AiOverview'
 import { GoalsPage } from '@/pages/Goals'
 import { CalendarPage } from '@/pages/Calendar'
+import { SessionsPage } from '@/pages/Sessions'
 
 export const router = createBrowserRouter(
   [
@@ -27,6 +28,7 @@ export const router = createBrowserRouter(
         { path: 'ai', element: <AiOverviewPage /> },
         { path: 'goals', element: <GoalsPage /> },
         { path: 'calendar', element: <CalendarPage /> },
+        { path: 'sessions', element: <SessionsPage /> },
       ],
     },
   ],

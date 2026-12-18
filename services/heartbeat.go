@@ -163,6 +163,16 @@ func (srv *HeartbeatService) GetAllWithin(from, to time.Time, user *models.User)
 	return srv.augmented(heartbeats, user.ID)
 }
 
+// GetAIActivityWithin returns the heartbeats of a range that carry a prompt or line
+// changes, with the user's language mappings applied.
+func (srv *HeartbeatService) GetAIActivityWithin(from, to time.Time, user *models.User) ([]*models.Heartbeat, error) {
+	heartbeats, err := srv.repository.GetAIActivityWithin(from, to, user)
+	if err != nil {
+		return nil, err
+	}
+	return srv.augmented(heartbeats, user.ID)
+}
+
 func (srv *HeartbeatService) StreamAllWithin(from, to time.Time, user *models.User) (chan *models.Heartbeat, error) {
 	languageMapping, err := srv.languageMappingSrvc.ResolveByUser(user.ID)
 	if err != nil {

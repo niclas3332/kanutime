@@ -450,3 +450,51 @@ export type CalendarResponse = {
   /** Up to today at the latest - days that have not happened yet are not reported. */
   days: CalendarDay[]
 }
+
+/** One working session: durations of any project with gaps below the heartbeat timeout. */
+export type WorkSession = {
+  start: string
+  end: string
+  /** Time worked, which can be less than end - start. */
+  seconds: number
+  /** Main project first. */
+  projects: { name: string; seconds: number }[]
+  /** Empty when the plugin sent none. */
+  language: string
+  branch: string
+  ai_lines_added: number
+  human_lines_added: number
+  prompts: number
+}
+
+export type SessionDay = {
+  /** YYYY-MM-DD in the user's time zone. */
+  date: string
+  /** Sessions that started on this day. */
+  sessions: number
+  seconds: number
+  switches: number
+}
+
+export type SessionsResponse = {
+  from: string
+  to: string
+  timeout_seconds: number
+  switch_window_seconds: number
+  total_sessions: number
+  total_seconds: number
+  total_switches: number
+  total_prompts: number
+  /** Prompts of the range that lie in no session. */
+  prompts_outside: number
+  /** Newest first; only this list is paged. */
+  items: WorkSession[]
+  page: number
+  page_size: number
+  has_more: boolean
+  longest: WorkSession[]
+  /** Only days with time or sessions, oldest first. */
+  days: SessionDay[]
+  /** Seconds per [weekday][hour]; weekday 0 is Sunday. */
+  heatmap: number[][]
+}
