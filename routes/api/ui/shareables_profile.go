@@ -192,7 +192,8 @@ li{margin-bottom:12px}
 .section{margin-top:12px}
 .note{margin:10px 0 0;color:#8f8aa4;font-size:12px}
 .activity{margin-top:12px;overflow-x:auto}
-.activity svg{display:block;max-width:100%;height:auto}
+.activity svg{display:block;min-width:600px;max-width:100%;height:auto}
+.aitiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
 footer{margin-top:28px;color:#8f8aa4;font-size:12px}
 </style>
 </head>
@@ -209,7 +210,7 @@ footer{margin-top:28px;color:#8f8aa4;font-size:12px}
 {{range .Entries}}<li><div class="row"><span class="name" title="{{.Name}}">{{.Name}}</span><span class="num">{{.Value}}</span></div><div class="track"><div class="fill" style="width:{{printf "%.1f" .Percent}}%"></div></div></li>
 {{end}}</ul>{{else}}<p class="empty">{{.Empty}}</p>{{end}}</div>
 {{end}}</section>{{end}}
-{{if .AITiles}}<section class="panel section"><h2>{{.AITitle}}</h2><div class="tiles" style="margin-top:0">
+{{if .AITiles}}<section class="panel section"><h2>{{.AITitle}}</h2><div class="aitiles">
 {{range .AITiles}}<div><div class="label">{{.Label}}</div><div class="value">{{.Value}}</div></div>
 {{end}}</div>{{if .AINote}}<p class="note">{{.AINote}}</p>{{end}}</section>{{end}}
 {{if .Activity}}<section class="activity">{{.Activity}}</section>{{end}}

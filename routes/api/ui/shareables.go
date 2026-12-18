@@ -303,6 +303,7 @@ func (h *ShareablesHandler) Preview(w http.ResponseWriter, r *http.Request) {
 	setShareHeaders(w, out, models.ShareableFormatOf(kind))
 	// The preview may sit in the app's own iframe; the public page may not.
 	w.Header().Set("Content-Security-Policy", shareCSP+"; frame-ancestors 'self'")
+	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
 	w.Write(out.Body)
