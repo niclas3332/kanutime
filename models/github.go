@@ -40,7 +40,7 @@ func (GitHubConnection) TableName() string {
 type GitHubRepo struct {
 	ID            uint   `json:"id" gorm:"primary_key"`
 	User          *User  `json:"-" gorm:"not null; constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
-	UserID        string `json:"-" gorm:"not null; uniqueIndex:idx_github_repo_user_remote,priority:1"`
+	UserID        string `json:"-" gorm:"not null; size:191; uniqueIndex:idx_github_repo_user_remote,priority:1"`
 	GitHubID      int64  `json:"github_id" gorm:"column:github_id; not null; uniqueIndex:idx_github_repo_user_remote,priority:2"`
 	FullName      string `json:"full_name" gorm:"type:varchar(255); not null"`
 	DefaultBranch string `json:"default_branch" gorm:"type:varchar(255); not null"`
@@ -51,8 +51,8 @@ type GitHubRepo struct {
 	// HistoryFrom is how far back the sync reaches; fixed when the repo is added, so
 	// the commit request url stays the same and its ETag keeps matching.
 	HistoryFrom   CustomTime  `json:"history_from" gorm:"timeScale:3; not null"`
-	CommitsETag   string      `json:"-" gorm:"type:varchar(255)"`
-	PullsETag     string      `json:"-" gorm:"type:varchar(255)"`
+	CommitsETag   string      `json:"-" gorm:"column:commits_etag; type:varchar(255)"`
+	PullsETag     string      `json:"-" gorm:"column:pulls_etag; type:varchar(255)"`
 	PullsSyncedAt *CustomTime `json:"-" gorm:"timeScale:3"`
 	LastSyncAt    *CustomTime `json:"last_sync_at" gorm:"timeScale:3"`
 	LastError     string      `json:"last_error" gorm:"type:varchar(255)"`
@@ -83,7 +83,7 @@ func (r *GitHubRepo) EffectiveProject() string {
 type GitHubCommit struct {
 	ID     uint        `gorm:"primary_key"`
 	User   *User       `gorm:"not null; constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
-	UserID string      `gorm:"not null; index:idx_github_commit_user_time,priority:1"`
+	UserID string      `gorm:"not null; size:191; index:idx_github_commit_user_time,priority:1"`
 	Repo   *GitHubRepo `gorm:"not null; constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
 	RepoID uint        `gorm:"not null; uniqueIndex:idx_github_commit_repo_sha,priority:1"`
 	Sha    string      `gorm:"type:varchar(40); not null; uniqueIndex:idx_github_commit_repo_sha,priority:2"`
@@ -105,7 +105,7 @@ func (GitHubCommit) TableName() string {
 type GitHubPullRequest struct {
 	ID       uint        `gorm:"primary_key"`
 	User     *User       `gorm:"not null; constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
-	UserID   string      `gorm:"not null; index:idx_github_pull_user"`
+	UserID   string      `gorm:"not null; size:191; index:idx_github_pull_user"`
 	Repo     *GitHubRepo `gorm:"not null; constraint:OnUpdate:CASCADE,OnDelete:CASCADE"`
 	RepoID   uint        `gorm:"not null; uniqueIndex:idx_github_pull_repo_number,priority:1"`
 	Number   int         `gorm:"not null; uniqueIndex:idx_github_pull_repo_number,priority:2"`
