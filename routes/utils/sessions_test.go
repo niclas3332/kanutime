@@ -189,3 +189,38 @@ func TestMatchesFilters(t *testing.T) {
 	assert.False(t, MatchesFilters(boat, models.NewFiltersWith(models.SummaryCategory, "coding"), alias, labels))
 	assert.True(t, MatchesFilters(unknown, models.NewFiltersWith(models.SummaryProject, models.UnknownSummaryKey), alias, labels))
 }
+
+// The entity query parameter is a file filter; "-" matches durations without a file,
+// the same as models.Filters.MatchDuration.
+func TestMatchesFilters_ChecksTheFile(t *testing.T) {
+	main := &models.Duration{Project: "kanu", Entity: "/src/main.go", Branch: "main"}
+	none := &models.Duration{Project: "kanu"}
+
+	assert.True(t, MatchesFilters(main, models.NewFiltersWith(models.SummaryEntity, "/src/main.go"), identityAlias, nil))
+	assert.False(t, MatchesFilters(main, models.NewFiltersWith(models.SummaryEntity, "/src/other.go"), identityAlias, nil))
+	assert.False(t, MatchesFilters(none, models.NewFiltersWith(models.SummaryEntity, "/src/main.go"), identityAlias, nil))
+	assert.True(t, MatchesFilters(none, models.NewFiltersWith(models.SummaryEntity, "-"), identityAlias, nil))
+	assert.False(t, MatchesFilters(main, models.NewFiltersWith(models.SummaryEntity, "-"), identityAlias, nil))
+	assert.False(t, MatchesFilters(main, models.NewFiltersWith(models.SummaryEntity, "/src/main.go").With(models.SummaryBranch, "dev"), identityAlias, nil))
+}
+
+func TestMergeSessions_HidesZeroLengthSessions(t *testing.T) {
+	at := sessionTestTime
+	durations := models.Durations{
+		{Time: at(0), Duration: 0, Project: "lone"}, // a single heartbeat: hidden
+		{Time: at(30), Duration: 10 * time.Minute, Project: "kanu"},
+		{Time: at(42), Duration: 0, Project: "boat"}, // inside a real session: part of it
+		{Time: at(90), Duration: 0, Project: "kanu"}, // hidden
+		{Time: at(91), Duration: 0, Project: "boat"}, // hidden
+	}
+
+	sessions := MergeSessions(durations, 10*time.Minute, identityAlias)
+	_, count := MergeBlocks(durations, 10*time.Minute, identityAlias)
+
+	if assert.Len(t, sessions, 1) {
+		assert.Equal(t, at(30).T(), sessions[0].Start)
+		assert.Equal(t, at(42).T(), sessions[0].End)
+		assert.Equal(t, map[string]time.Duration{"kanu": 10 * time.Minute, "boat": 0}, sessions[0].Projects)
+	}
+	assert.Equal(t, len(sessions), count, "the dashboard counts the same sessions")
+}

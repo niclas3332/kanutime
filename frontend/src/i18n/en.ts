@@ -818,7 +818,7 @@ export const en = {
   'github.settings.error.unreachable': "GitHub could not be reached. Try again later.",
   'github.settings.error.unknownRepo': "A picked repository is no longer visible to the token. Reload the list.",
   'github.settings.reposTitle': "Repositories",
-  'github.settings.reposIntro': "Pick the repos to track. A repo counts for the coding project with its name; type another project name to change that. New repos are read back 90 days.",
+  'github.settings.reposIntro': "Pick the repos to track. A repo counts for the coding project with its name; type another project name to change that. New repos are read with their whole history; a large repo fills in over several syncs (every 15 minutes).",
   'github.settings.reposLoading': "Loading your repositories from GitHub…",
   'github.settings.reposError': "Could not load the repositories from GitHub.",
   'github.settings.reposEmpty': "The token cannot see any repository. Give it access to your repos on GitHub.",
@@ -949,6 +949,14 @@ export const en = {
   'projects.sessionsTotal': "Time in sessions",
   'projects.sessionsLatest': "Newest sessions",
   'projects.sessionsError': "The sessions could not be loaded.",
+  // followups: GitHub commits on the calendar day and the project page
+  'calendar.commits': "Commits",
+  'calendar.commitsOpen': "Open GitHub page",
+  'calendar.commitsEmpty': "No commits on the default branch on this day.",
+  'calendar.commitsError': "The commits could not be loaded.",
+  'projects.commitsMeta': "default branch, in this range",
+  'projects.commitsOpen': "GitHub page",
+  'projects.commitsError': "The commits could not be loaded.",
 } as const
 
 export type MessageKey = keyof typeof en

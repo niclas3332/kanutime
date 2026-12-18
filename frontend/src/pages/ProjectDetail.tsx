@@ -1,7 +1,16 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 
-import { useAIOverview, useBootstrap, useProjects, useSeries, useSessions, useSummary } from '@/api/queries'
+import {
+  useAIOverview,
+  useBootstrap,
+  useGitHub,
+  useGitHubStats,
+  useProjects,
+  useSeries,
+  useSessions,
+  useSummary,
+} from '@/api/queries'
 import type { AIOverviewResponse, SummaryItem, TimelineItem } from '@/api/types'
 import { byKey } from '@/lib/change'
 import { fileName } from '@/lib/entities'
@@ -20,6 +29,7 @@ import { RankedBars } from '@/components/charts/RankedBars'
 import { Sparkline } from '@/components/charts/Sparkline'
 import { AiBlock, type AIFigures } from '@/components/dashboard/AiBlock'
 import { colorOf, formatPeriod, projectColors } from '@/components/dashboard/shared'
+import { CommitRows } from '@/components/github/Rows'
 import { CompactSessionList } from '@/pages/Sessions'
 
 /** The url params that are filters rather than the range; the page sets the project itself. */
@@ -255,10 +265,10 @@ export function ProjectDetailPage() {
             sessionsUrl={`/sessions?${new URLSearchParams({ ...rangeQuery(search), project })}`}
           />
 
-          {/*
-            SLOT project-commits: the GitHub feature (spec 6.6/6.7) adds this
-            project's commits here. No placeholder card until it has real data.
-          */}
+          <ProjectCommits
+            params={params}
+            githubUrl={`/github?${new URLSearchParams({ ...rangeQuery(search), project })}`}
+          />
         </>
       )}
 
@@ -338,6 +348,91 @@ function ProjectSessions({
           <div className="min-w-0">
             <h3 className="eyebrow mb-2">{t('projects.sessionsLatest')}</h3>
             <CompactSessionList sessions={data.items} colors={colors} withDay detail="branch" />
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+/** Commits listed before the list folds. */
+const PROJECT_COMMITS_SHOWN = 5
+
+/**
+ * The project's commits in the range with the coding time each one took, and the time
+ * coded after the last one. Only there when GitHub is connected and a repo is linked
+ * to this project; the stats api narrows everything to the repos of the project.
+ */
+function ProjectCommits({ params, githubUrl }: { params: Record<string, string>; githubUrl: string }) {
+  const t = useT()
+  const [expanded, setExpanded] = useState(false)
+  const stateQuery = useGitHub()
+  const state = stateQuery.data
+  const ready = !!state?.enabled && state.connected && state.repos.length > 0
+  const query = useGitHubStats(params, ready)
+  const stats = query.data
+  if (!ready || (stats && stats.repo_count === 0)) return null
+
+  const totals = stats?.totals
+  const commits = stats?.commits ?? []
+  const folds = commits.length > PROJECT_COMMITS_SHOWN
+  const shown = expanded || !folds ? commits : commits.slice(0, PROJECT_COMMITS_SHOWN)
+  const linesKnown = !!totals && totals.commits_with_lines > 0
+
+  return (
+    <Card
+      title={t('github.kpi.commits')}
+      meta={t('projects.commitsMeta')}
+      actions={
+        <Link to={githubUrl} className="text-xs whitespace-nowrap text-accent transition-colors hover:text-fg">
+          {t('projects.commitsOpen')}
+        </Link>
+      }
+    >
+      {query.isPending ? (
+        <LoadingRows rows={3} />
+      ) : query.isError || !stats || !totals ? (
+        <ErrorState message={t('projects.commitsError')} onRetry={() => query.refetch()} />
+      ) : (
+        <div className="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            <SessionFigure label={t('github.kpi.commits')} value={formatCount(totals.commits)} />
+            <SessionFigure
+              label={t('github.kpi.lines')}
+              value={linesKnown ? `+${formatCount(totals.additions)} −${formatCount(totals.deletions)}` : '—'}
+              note={
+                totals.commits > 0 && !linesKnown
+                  ? t('github.kpi.linesNone')
+                  : linesKnown && totals.commits_with_lines < totals.commits
+                    ? t('github.kpi.linesPartial', { n: totals.commits_with_lines, total: totals.commits })
+                    : undefined
+              }
+            />
+            <SessionFigure
+              label={t('github.kpi.timePerCommit')}
+              value={totals.seconds_per_commit !== null ? formatDurationCompact(totals.seconds_per_commit) : '—'}
+            />
+            <SessionFigure label={t('github.kpi.uncommitted')} value={formatDurationCompact(totals.uncommitted_seconds)} />
+          </dl>
+          <div className="min-w-0">
+            <h3 className="eyebrow mb-2">{t('github.commits.title')}</h3>
+            {commits.length === 0 ? (
+              <EmptyState message={t('github.commits.empty')} />
+            ) : (
+              <>
+                <CommitRows commits={shown} showRepo={stats.repo_count > 1} />
+                {folds && (
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((value) => !value)}
+                    aria-expanded={expanded}
+                    className="mt-2 text-xs text-fg-muted transition-colors hover:text-fg"
+                  >
+                    {expanded ? t('github.commits.showLess') : t('github.commits.showAll', { n: commits.length })}
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
       )}

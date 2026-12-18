@@ -28,7 +28,8 @@ type Session struct {
 	Prompts         int
 }
 
-// MergeSessions joins durations into sessions, in chronological order.
+// MergeSessions joins durations into sessions, in chronological order. Sessions without
+// worked time are left out, the same as MergeBlocks does.
 func MergeSessions(durations models.Durations, timeout time.Duration, resolve models.AliasResolver) []*Session {
 	sorted := make([]*models.Duration, len(durations))
 	copy(sorted, durations)
@@ -61,7 +62,15 @@ func MergeSessions(durations models.Durations, timeout time.Duration, resolve mo
 		current.Branches[d.Branch] += d.Duration
 	}
 
-	return sessions
+	// A session without worked time is a single heartbeat (or several at the same
+	// moment). It is hidden everywhere (owner's decision 2026-12-18).
+	worked := sessions[:0]
+	for _, session := range sessions {
+		if session.Duration > 0 {
+			worked = append(worked, session)
+		}
+	}
+	return worked
 }
 
 // MainKey returns the key with the most time. Ties go to the alphabetically first key,
@@ -236,7 +245,8 @@ func MatchesFilters(d *models.Duration, filters *models.Filters, resolve models.
 		!matches(filters.OS, models.SummaryOS, d.OperatingSystem, true) ||
 		!matches(filters.Machine, models.SummaryMachine, d.Machine, true) ||
 		!matches(filters.Category, models.SummaryCategory, d.Category, false) ||
-		!matches(filters.Branch, models.SummaryBranch, d.Branch, false) {
+		!matches(filters.Branch, models.SummaryBranch, d.Branch, false) ||
+		!matches(filters.Entity, models.SummaryEntity, d.Entity, false) {
 		return false
 	}
 

@@ -150,6 +150,12 @@ func (c *githubClient) UserRepos() ([]*models.GitHubRemoteRepo, error) {
 	return out, nil
 }
 
+// Owns tells whether a stored page url points at this client's api. Only such urls
+// are followed with the user's token.
+func (c *githubClient) Owns(pageURL string) bool {
+	return pageURL != "" && strings.HasPrefix(pageURL, c.baseURL+"/")
+}
+
 // CommitsURL is the first page of a repo's commits on branch by author since since.
 func (c *githubClient) CommitsURL(fullName, branch, author string, since time.Time) string {
 	query := url.Values{}

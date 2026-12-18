@@ -53,3 +53,29 @@ func TestMergeBlocks_AppliesProjectAliases(t *testing.T) {
 
 	assert.Len(t, blocks, 1)
 }
+
+// A session of one heartbeat has no worked time (owner's decision 2026-12-18: hidden).
+// It is neither counted nor drawn, while a zero-length duration inside a real session
+// stays where it is.
+func TestMergeBlocks_HidesZeroLengthSessions(t *testing.T) {
+	at := func(minute int) models.CustomTime {
+		return models.CustomTime(time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC).Add(time.Duration(minute) * time.Minute))
+	}
+	durations := models.Durations{
+		{Time: at(0), Duration: 0, Project: "lone"}, // a single heartbeat: hidden
+		{Time: at(30), Duration: 10 * time.Minute, Project: "kanu"},
+		{Time: at(42), Duration: 0, Project: "boat"}, // one heartbeat inside a real session: stays
+		{Time: at(90), Duration: 0, Project: "kanu"}, // hidden
+		{Time: at(91), Duration: 0, Project: "boat"}, // same zero session: hidden
+	}
+	identity := func(_ uint8, key string) string { return key }
+
+	blocks, sessions := MergeBlocks(durations, 10*time.Minute, identity)
+
+	assert.Equal(t, 1, sessions)
+	if assert.Len(t, blocks, 2) {
+		assert.Equal(t, "kanu", blocks[0].Project)
+		assert.Equal(t, "boat", blocks[1].Project)
+		assert.Equal(t, at(42).T(), blocks[1].Start)
+	}
+}

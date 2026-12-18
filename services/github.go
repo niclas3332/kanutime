@@ -17,9 +17,8 @@ import (
 
 const (
 	githubSyncEvery = 15 * time.Minute
-	// githubHistoryDays is how far back the first sync of a repo reaches.
-	githubHistoryDays = 90
-	// githubMaxCommitPages bounds one walk through a repo's commits (100 per page).
+	// githubMaxCommitPages bounds the pages of a repo's commits (100 per page) one run
+	// reads; a longer history goes on in the next runs.
 	githubMaxCommitPages = 30
 	// githubStatsPerRun bounds the per-commit requests for line counts in one run;
 	// the rest follows in the next runs.
@@ -227,11 +226,14 @@ func (srv *GitHubService) SetRepos(userId string, selections []models.GitHubRepo
 			repo = &models.GitHubRepo{
 				UserID:      userId,
 				GitHubID:    remote.GitHubID,
-				HistoryFrom: models.CustomTime(srv.now().AddDate(0, 0, -githubHistoryDays)),
+				HistoryFrom: models.CustomTime(models.GitHubFullHistory),
 			}
 		}
 		if repo.DefaultBranch != remote.DefaultBranch {
-			repo.CommitsETag = "" // another branch is another list
+			// another branch is another list: read it from the start
+			repo.CommitsETag = ""
+			repo.CommitsSyncedAt = nil
+			repo.CommitsHistoryNext = ""
 		}
 		repo.FullName = remote.FullName
 		repo.DefaultBranch = remote.DefaultBranch
@@ -345,127 +347,223 @@ func (srv *GitHubService) syncRepo(client *githubClient, login string, repo *mod
 	return srv.fillCommitStats(client, repo)
 }
 
-// syncCommits walks the user's commits on the default branch, newest first. The url
-// of the first page never changes (HistoryFrom is fixed), so its ETag answers "no
-// change" with a free 304. Otherwise the walk stops at the first page without a new
-// commit; the very first walk goes all the way back to HistoryFrom.
+// syncCommits reads the user's commits on the default branch, newest first, in two
+// walks that share one run's page budget.
+//
+// Once the first page was read, every run starts with the new commits: the url of the
+// first page never changes (HistoryFrom is fixed), so its ETag answers "no change"
+// with a free 304; otherwise the walk stops at the first page without a new commit.
+//
+// The history walk goes back through the whole history. When the page budget or the
+// rate limit stops it, CommitsHistoryNext keeps the page to go on from in the next run.
+// New commits only push the list down, so going on by page number repeats a few known
+// commits at worst and skips none.
 func (srv *GitHubService) syncCommits(client *githubClient, login string, repo *models.GitHubRepo) error {
-	initial := repo.CommitsETag == ""
-	next := client.CommitsURL(repo.FullName, repo.DefaultBranch, login, repo.HistoryFrom.T())
-	newETag := ""
-	for page := 0; next != "" && page < githubMaxCommitPages; page++ {
-		etag := ""
-		if page == 0 {
-			etag = repo.CommitsETag
-		}
-		items, info, err := client.ListCommits(next, etag)
-		if err != nil {
-			return err
-		}
-		if info.NotModified {
-			return nil
-		}
-		if page == 0 {
-			newETag = info.ETag
-		}
+	startedAt := models.CustomTime(srv.now())
+	first := client.CommitsURL(repo.FullName, repo.DefaultBranch, login, repo.HistoryFrom.T())
+	pages := 0
 
-		shas := make([]string, 0, len(items))
-		for _, item := range items {
-			shas = append(shas, item.Sha)
+	if repo.CommitsSyncedAt == nil {
+		if !client.Owns(repo.CommitsHistoryNext) {
+			repo.CommitsHistoryNext = first // the first walk starts at the newest commit
 		}
-		known, err := srv.repository.GetKnownShas(repo.ID, shas)
-		if err != nil {
-			return err
-		}
-		fresh := make([]*models.GitHubCommit, 0, len(items))
-		for _, item := range items {
-			// Merge commits are bookkeeping, not work: they would split the time of the
-			// commit before them.
-			if known[item.Sha] || len(item.Parents) > 1 {
-				continue
+	} else {
+		next := first
+		newETag := ""
+		for ; next != "" && pages < githubMaxCommitPages; pages++ {
+			etag := ""
+			if pages == 0 {
+				etag = repo.CommitsETag
 			}
-			fresh = append(fresh, &models.GitHubCommit{
-				UserID:      repo.UserID,
-				RepoID:      repo.ID,
-				Sha:         item.Sha,
-				Message:     truncate(firstLine(item.Commit.Message), githubTextMaxLength),
-				CommittedAt: models.CustomTime(item.Commit.Author.Date),
-			})
+			fresh, info, err := srv.readCommitsPage(client, repo, next, etag)
+			if err != nil {
+				return err
+			}
+			if info.NotModified {
+				next = ""
+				break
+			}
+			if pages == 0 {
+				newETag = info.ETag
+			}
+			next = info.Next
+			if fresh == 0 {
+				next = ""
+			}
 		}
-		if err := srv.repository.InsertCommits(fresh); err != nil {
-			return err
+		if newETag != "" {
+			repo.CommitsETag = newETag
 		}
-		if !initial && len(fresh) == 0 {
-			break
+		if next != "" {
+			// More new commits than one run reads: the history walk goes on below them.
+			// It reads the known commits again on its way down, which only happens after
+			// a long pause.
+			repo.CommitsHistoryNext = next
 		}
-		next = info.Next
 	}
-	repo.CommitsETag = newETag
+
+	for repo.CommitsHistoryNext != "" && pages < githubMaxCommitPages {
+		if !client.Owns(repo.CommitsHistoryNext) {
+			repo.CommitsHistoryNext = first // stored for another api url: start over
+		}
+		_, info, err := srv.readCommitsPage(client, repo, repo.CommitsHistoryNext, "")
+		if err != nil {
+			return err // the walk goes on from this page next time
+		}
+		pages++
+		if repo.CommitsSyncedAt == nil {
+			repo.CommitsETag = info.ETag // the first page of the first walk
+		}
+		repo.CommitsSyncedAt = &startedAt
+		repo.CommitsHistoryNext = info.Next
+	}
+
+	repo.CommitsSyncedAt = &startedAt
 	return nil
 }
 
-// syncPulls walks the repo's pull requests by last update, newest first, and keeps
-// the user's own. It stops at the last sync (with an hour of overlap) or, the first
-// time, at HistoryFrom.
+// readCommitsPage stores the commits of one page that are not known yet and tells how
+// many that were.
+func (srv *GitHubService) readCommitsPage(client *githubClient, repo *models.GitHubRepo, pageURL, etag string) (int, *ghPage, error) {
+	items, info, err := client.ListCommits(pageURL, etag)
+	if err != nil || info.NotModified {
+		return 0, info, err
+	}
+
+	shas := make([]string, 0, len(items))
+	for _, item := range items {
+		shas = append(shas, item.Sha)
+	}
+	known, err := srv.repository.GetKnownShas(repo.ID, shas)
+	if err != nil {
+		return 0, nil, err
+	}
+	fresh := make([]*models.GitHubCommit, 0, len(items))
+	for _, item := range items {
+		// Merge commits are bookkeeping, not work: they would split the time of the
+		// commit before them.
+		if known[item.Sha] || len(item.Parents) > 1 {
+			continue
+		}
+		fresh = append(fresh, &models.GitHubCommit{
+			UserID:      repo.UserID,
+			RepoID:      repo.ID,
+			Sha:         item.Sha,
+			Message:     truncate(firstLine(item.Commit.Message), githubTextMaxLength),
+			CommittedAt: models.CustomTime(item.Commit.Author.Date),
+		})
+	}
+	if err := srv.repository.InsertCommits(fresh); err != nil {
+		return 0, nil, err
+	}
+	return len(fresh), info, nil
+}
+
+// syncPulls reads the repo's pull requests by last update, newest first, and keeps
+// the user's own, in two walks like syncCommits. The walk for updates stops at the
+// last sync (with an hour of overlap). The history walk goes back to HistoryFrom
+// across runs; a pull request updated meanwhile moves to the top, where the walk for
+// updates finds it.
 func (srv *GitHubService) syncPulls(client *githubClient, login string, repo *models.GitHubRepo) error {
 	startedAt := models.CustomTime(srv.now())
-	stopBefore := repo.HistoryFrom.T()
-	if repo.PullsSyncedAt != nil {
-		stopBefore = repo.PullsSyncedAt.T().Add(-time.Hour)
-	}
-	next := client.PullsURL(repo.FullName)
-	newETag := ""
-	for page := 0; next != "" && page < githubMaxListPages; page++ {
-		etag := ""
-		if page == 0 {
-			etag = repo.PullsETag
+	first := client.PullsURL(repo.FullName)
+	pages := 0
+
+	if repo.PullsSyncedAt == nil {
+		if !client.Owns(repo.PullsHistoryNext) {
+			repo.PullsHistoryNext = first // the first walk starts at the latest update
 		}
-		items, info, err := client.ListPulls(next, etag)
+	} else {
+		stopBefore := repo.PullsSyncedAt.T().Add(-time.Hour)
+		next := first
+		newETag := ""
+		for ; next != "" && pages < githubMaxListPages; pages++ {
+			etag := ""
+			if pages == 0 {
+				etag = repo.PullsETag
+			}
+			reachedEnd, info, err := srv.readPullsPage(client, login, repo, next, etag, stopBefore)
+			if err != nil {
+				return err
+			}
+			if info.NotModified {
+				next = ""
+				break
+			}
+			if pages == 0 {
+				newETag = info.ETag
+			}
+			next = info.Next
+			if reachedEnd {
+				next = ""
+			}
+		}
+		if newETag != "" {
+			repo.PullsETag = newETag
+		}
+		if next != "" {
+			repo.PullsHistoryNext = next // more updates than one run reads: see syncCommits
+		}
+	}
+
+	for repo.PullsHistoryNext != "" && pages < githubMaxListPages {
+		if !client.Owns(repo.PullsHistoryNext) {
+			repo.PullsHistoryNext = first
+		}
+		reachedEnd, info, err := srv.readPullsPage(client, login, repo, repo.PullsHistoryNext, "", repo.HistoryFrom.T())
 		if err != nil {
 			return err
 		}
-		if info.NotModified {
-			repo.PullsSyncedAt = &startedAt
-			return nil
+		pages++
+		if repo.PullsSyncedAt == nil {
+			repo.PullsETag = info.ETag // the first page of the first walk
 		}
-		if page == 0 {
-			newETag = info.ETag
+		repo.PullsSyncedAt = &startedAt
+		repo.PullsHistoryNext = info.Next
+		if reachedEnd {
+			repo.PullsHistoryNext = ""
 		}
-
-		done := false
-		mine := make([]*models.GitHubPullRequest, 0, len(items))
-		for _, item := range items {
-			if item.UpdatedAt.Before(stopBefore) {
-				done = true
-				break
-			}
-			if !strings.EqualFold(item.User.Login, login) {
-				continue
-			}
-			mine = append(mine, &models.GitHubPullRequest{
-				UserID:          repo.UserID,
-				RepoID:          repo.ID,
-				Number:          item.Number,
-				Title:           truncate(item.Title, githubTextMaxLength),
-				State:           item.State,
-				Draft:           item.Draft,
-				OpenedAt:        models.CustomTime(item.CreatedAt),
-				ClosedAt:        customTimePtr(item.ClosedAt),
-				MergedAt:        customTimePtr(item.MergedAt),
-				RemoteUpdatedAt: models.CustomTime(item.UpdatedAt),
-			})
-		}
-		if err := srv.repository.UpsertPullRequests(mine); err != nil {
-			return err
-		}
-		if done {
-			break
-		}
-		next = info.Next
 	}
-	repo.PullsETag = newETag
+
 	repo.PullsSyncedAt = &startedAt
 	return nil
+}
+
+// readPullsPage stores the user's pull requests of one page and tells whether the page
+// reached one updated before stopBefore, where the walk ends.
+func (srv *GitHubService) readPullsPage(client *githubClient, login string, repo *models.GitHubRepo, pageURL, etag string, stopBefore time.Time) (bool, *ghPage, error) {
+	items, info, err := client.ListPulls(pageURL, etag)
+	if err != nil || info.NotModified {
+		return false, info, err
+	}
+
+	reachedEnd := false
+	mine := make([]*models.GitHubPullRequest, 0, len(items))
+	for _, item := range items {
+		if item.UpdatedAt.Before(stopBefore) {
+			reachedEnd = true
+			break
+		}
+		if !strings.EqualFold(item.User.Login, login) {
+			continue
+		}
+		mine = append(mine, &models.GitHubPullRequest{
+			UserID:          repo.UserID,
+			RepoID:          repo.ID,
+			Number:          item.Number,
+			Title:           truncate(item.Title, githubTextMaxLength),
+			State:           item.State,
+			Draft:           item.Draft,
+			OpenedAt:        models.CustomTime(item.CreatedAt),
+			ClosedAt:        customTimePtr(item.ClosedAt),
+			MergedAt:        customTimePtr(item.MergedAt),
+			RemoteUpdatedAt: models.CustomTime(item.UpdatedAt),
+		})
+	}
+	if err := srv.repository.UpsertPullRequests(mine); err != nil {
+		return false, nil, err
+	}
+	return reachedEnd, info, nil
 }
 
 // fillCommitStats fetches the line counts of commits that do not have them yet. The

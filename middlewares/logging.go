@@ -61,6 +61,9 @@ func (lg *LoggingMiddleware) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func filterUrlParams(r *http.Request, withQuery bool) string {
 	u := *r.URL
+	if redacted := redactPath(u.Path); redacted != u.Path {
+		u.Path, u.RawPath = redacted, redacted // RawPath keeps the * unescaped
+	}
 	if !withQuery {
 		u.RawQuery = ""
 	} else if u.RawQuery != "" {
@@ -78,6 +81,30 @@ func redactRawQuery(rawQuery string) string {
 		}
 	}
 	return strings.Join(pairs, "&")
+}
+
+// shareablePathPrefix is where public shareables live: /s/{token}, /s/{token}.svg,
+// /s/{token}.json. The token is the only secret of such a url.
+const shareablePathPrefix = "/s/"
+
+// redactPath masks the token of a shareable url and keeps its extension, so the log
+// still tells the kinds apart: /s/{token}.svg -> /s/****.svg. Tokens are url-safe
+// base64 and never contain a dot.
+func redactPath(path string) string {
+	rest, ok := strings.CutPrefix(path, shareablePathPrefix)
+	if !ok || rest == "" {
+		return path
+	}
+	segment, tail, hasTail := strings.Cut(rest, "/")
+	_, ext, hasExt := strings.Cut(segment, ".")
+	masked := shareablePathPrefix + "****"
+	if hasExt {
+		masked += "." + ext
+	}
+	if hasTail {
+		masked += "/" + tail
+	}
+	return masked
 }
 
 func readUserIP(r *http.Request) string {
