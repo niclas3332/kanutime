@@ -53,6 +53,7 @@ const GROUPS: NavGroup[] = [
     label: 'nav.group.account',
     items: [
       { to: '/settings', label: 'nav.settings', icon: 'settings' },
+      { to: '/shareables', label: 'nav.shareables', icon: 'share' },
       // Setup and the api docs are still server-rendered, so those are real navigations.
       { href: appUrl('/setup'), label: 'nav.setup', icon: 'setup' },
       { href: appUrl('/swagger-ui/'), label: 'nav.apiDocs', icon: 'docs' },

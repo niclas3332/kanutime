@@ -13,6 +13,7 @@ import type {
   LeaderboardResponse,
   Paged,
   ProjectItem,
+  ShareablesResponse,
   SummaryResponse,
   TimelineResponse,
   WrappedResponse,
@@ -178,6 +179,27 @@ export function useGoals() {
         ...goal,
         progress: { ...goal.progress, history: goal.progress.history ?? [] },
       }))
+    },
+  })
+}
+
+export function useShareables() {
+  return useQuery({
+    queryKey: ['shareables'],
+    queryFn: async ({ signal }) => {
+      const data = await request<ShareablesResponse>('/shareables', { signal })
+      return {
+        ...data,
+        items: (data.items ?? []).map((item) => ({
+          ...item,
+          config: {
+            ...item.config,
+            projects: item.config.projects ?? [],
+            languages: item.config.languages ?? [],
+            ai_figures: item.config.ai_figures ?? [],
+          },
+        })),
+      }
     },
   })
 }

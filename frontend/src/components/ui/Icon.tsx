@@ -22,6 +22,14 @@ const PATHS = {
       <circle cx="12" cy="12" r="1" />
     </>
   ),
+  share: (
+    <>
+      <circle cx="18" cy="5" r="3" />
+      <circle cx="6" cy="12" r="3" />
+      <circle cx="18" cy="19" r="3" />
+      <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+    </>
+  ),
   setup: <path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 01-12 0zM12 18v4" />,
   docs: <path d="M4 4h11l5 5v11H4zM15 4v5h5M8 13h8M8 17h5" />,
   chevronLeft: <path d="M15 4l-8 8 8 8" />,
