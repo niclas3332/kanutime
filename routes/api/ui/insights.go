@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -20,6 +21,9 @@ import (
 // insightsTopN is how many entries each ranking carries. Enough to see the shape of a
 // year without turning the response into a data dump.
 const insightsTopN = 10
+
+// errRangeTooLong is buildInsights' answer to a range longer than rangeMaxYears.
+var errRangeTooLong = errors.New("range too long")
 
 type InsightsHandler struct {
 	config        *conf.Config
@@ -117,6 +121,10 @@ func (h *InsightsHandler) GetInsights(w http.ResponseWriter, r *http.Request) {
 		return nil
 	}
 	response, err := h.buildInsights(user, params.From, params.To, newFilters)
+	if errors.Is(err, errRangeTooLong) {
+		respondRangeTooLong(w, r)
+		return
+	}
 	if err != nil {
 		conf.Log().Request(r).Error("failed to build insights", "userID", user.ID, "error", err)
 		respondError(w, r, http.StatusInternalServerError, "failed to load insights")
@@ -147,8 +155,13 @@ func (h *InsightsHandler) buildInsights(user *models.User, from, to time.Time, n
 	// "All time" resolves to the unix epoch, which would mean twenty thousand empty
 	// days before the account existed - and twenty thousand summary lookups to prove
 	// they are empty. A user's all time starts at their first heartbeat.
-	if first, err := h.heartbeatSrvc.GetFirstByUser(user); err == nil && !first.IsZero() && first.After(from) {
+	first, err := h.heartbeatSrvc.GetFirstByUser(user)
+	if err == nil && !first.IsZero() && first.After(from) {
 		from = first
+	}
+	from, to, ok := boundRange(user, from, to, err == nil && first.IsZero())
+	if !ok {
+		return nil, errRangeTooLong
 	}
 
 	intervals := utils.SplitRangeByDays(from, to)

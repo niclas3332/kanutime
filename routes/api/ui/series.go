@@ -63,9 +63,15 @@ func (h *SummaryHandler) GetSeries(w http.ResponseWriter, r *http.Request) {
 	from, to := params.From.In(user.TZ()), params.To.In(user.TZ())
 	// "All time" resolves to the unix epoch; a user's all time starts on the day of their
 	// first heartbeat.
-	if first, err := h.heartbeatSrvc.GetFirstByUser(user); err == nil && !first.IsZero() && first.After(from) {
+	first, err := h.heartbeatSrvc.GetFirstByUser(user)
+	if err == nil && !first.IsZero() && first.After(from) {
 		first = first.In(user.TZ())
 		from = time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, user.TZ())
+	}
+	from, to, ok = boundRange(user, from, to, err == nil && first.IsZero())
+	if !ok {
+		respondRangeTooLong(w, r)
+		return
 	}
 
 	days := utils.SplitRangeByDays(from, to)
