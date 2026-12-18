@@ -52,6 +52,24 @@ func TestLoggingMiddleware_LoggableURI(t *testing.T) {
 			expectedURI: "/api/summary?api_key=REDACTED",
 		},
 		{
+			name:        "masks the token of a shareable url",
+			uri:         "/s/Ab3_x-9QzLmN0pR.svg?theme=dark&api_key=z5uig69cn9ut93n",
+			logQuery:    true,
+			expectedURI: "/s/****.svg?theme=dark&api_key=REDACTED",
+		},
+		{
+			name:        "masks the token of a shareable page without extension",
+			uri:         "/s/Ab3_x-9QzLmN0pR",
+			logQuery:    false,
+			expectedURI: "/s/****",
+		},
+		{
+			name:        "keeps other paths that only start like a shareable",
+			uri:         "/summary/s/abc",
+			logQuery:    true,
+			expectedURI: "/summary/s/abc",
+		},
+		{
 			name:        "handles malformed query string",
 			uri:         "/api/summary?%zz=1&api_key=z5uig69cn9ut93n",
 			logQuery:    true,
@@ -102,4 +120,15 @@ func TestRedactRawQuery(t *testing.T) {
 	assert.Equal(t, "a=1&api_key=REDACTED", redactRawQuery("a=1&api_key=z5uig69cn9ut93n"))
 	assert.Equal(t, "apikey=z5uig69cn9ut93n", redactRawQuery("apikey=z5uig69cn9ut93n"))
 	assert.Equal(t, "api_key=REDACTED", redactRawQuery("api_key"))
+}
+
+func TestRedactPath(t *testing.T) {
+	assert.Equal(t, "/s/****.svg", redactPath("/s/Ab3_x-9QzLmN0pR.svg"))
+	assert.Equal(t, "/s/****.json", redactPath("/s/Ab3_x-9QzLmN0pR.json"))
+	assert.Equal(t, "/s/****", redactPath("/s/Ab3_x-9QzLmN0pR"))
+	assert.Equal(t, "/s/****/x", redactPath("/s/Ab3_x-9QzLmN0pR/x"))
+	assert.Equal(t, "/s", redactPath("/s"))
+	assert.Equal(t, "/s/", redactPath("/s/"))
+	assert.Equal(t, "/settings", redactPath("/settings"))
+	assert.Equal(t, "/api/summary", redactPath("/api/summary"))
 }
