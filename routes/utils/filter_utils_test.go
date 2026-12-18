@@ -40,3 +40,30 @@ func TestCheckFilterPermissions(t *testing.T) {
 		})
 	}
 }
+
+// File paths are more sensitive than project names, and no share flag exposes files
+// to third parties, so a third party may never filter by file, whatever the user shares.
+func TestCheckFilterPermissions_EntityFilterIsNeverAllowed(t *testing.T) {
+	sharesEverything := &models.User{
+		ShareProjects:  true,
+		ShareLanguages: true,
+		ShareEditors:   true,
+		ShareOSs:       true,
+		ShareMachines:  true,
+		ShareLabels:    true,
+	}
+
+	entityOnly := models.NewFiltersWith(models.SummaryEntity, "/home/alice/secret/plan.md")
+	if err := CheckFilterPermissions(entityOnly, sharesEverything); err == nil {
+		t.Error("CheckFilterPermissions() allowed an entity filter")
+	}
+
+	withProject := models.NewFiltersWith(models.SummaryProject, "wakapi").With(models.SummaryEntity, "main.go")
+	if err := CheckFilterPermissions(withProject, sharesEverything); err == nil {
+		t.Error("CheckFilterPermissions() allowed an entity filter combined with a shared project")
+	}
+
+	if err := CheckFilterPermissions(models.NewFiltersWith(models.SummaryEntity, ""), &models.User{}); err != nil {
+		t.Errorf("CheckFilterPermissions() rejected an empty entity filter: %v", err)
+	}
+}

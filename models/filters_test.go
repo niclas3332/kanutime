@@ -202,3 +202,39 @@ func (suite *FiltersTestSuite) TestFilters_IsProjectDetails() {
 	filteredOnlyProject := NewFiltersWith(SummaryProject, "wakapi").WithSelectFilteredOnly()
 	assert.False(suite.T(), filteredOnlyProject.IsProjectDetails())
 }
+
+// Branch and file filters must narrow a match just like every other filter type, or a
+// branch filter on a project returns the time of all branches.
+func (suite *FiltersTestSuite) TestFilters_MatchBranchAndEntity() {
+	master := &Duration{Project: "wakapi", Branch: "master", Entity: "/src/main.go"}
+	feature := &Duration{Project: "wakapi", Branch: "feature", Entity: "/src/util.go"}
+	noBranch := &Duration{Project: "wakapi", Branch: "", Entity: "/src/main.go"}
+
+	byBranch := NewFiltersWith(SummaryProject, "wakapi").With(SummaryBranch, "master")
+	assert.True(suite.T(), byBranch.MatchDuration(master))
+	assert.False(suite.T(), byBranch.MatchDuration(feature))
+	assert.False(suite.T(), byBranch.MatchDuration(noBranch))
+
+	byEntity := NewFiltersWith(SummaryEntity, "/src/main.go")
+	assert.True(suite.T(), byEntity.MatchDuration(master))
+	assert.False(suite.T(), byEntity.MatchDuration(feature))
+	assert.True(suite.T(), byEntity.MatchDuration(noBranch))
+
+	// "-" stands for "no value", as for every other filter type
+	byMissingBranch := NewFiltersWith(SummaryBranch, "-")
+	assert.True(suite.T(), byMissingBranch.MatchDuration(noBranch))
+	assert.False(suite.T(), byMissingBranch.MatchDuration(master))
+
+	heartbeatMaster := &Heartbeat{Project: "wakapi", Branch: "master", Entity: "/src/main.go"}
+	heartbeatFeature := &Heartbeat{Project: "wakapi", Branch: "feature", Entity: "/src/util.go"}
+	assert.True(suite.T(), byBranch.MatchHeartbeat(heartbeatMaster))
+	assert.False(suite.T(), byBranch.MatchHeartbeat(heartbeatFeature))
+	assert.True(suite.T(), byEntity.MatchHeartbeat(heartbeatMaster))
+	assert.False(suite.T(), byEntity.MatchHeartbeat(heartbeatFeature))
+
+	// no branch or file filter: unchanged behaviour
+	projectOnly := NewFiltersWith(SummaryProject, "wakapi")
+	assert.True(suite.T(), projectOnly.MatchDuration(master))
+	assert.True(suite.T(), projectOnly.MatchDuration(feature))
+	assert.True(suite.T(), projectOnly.MatchDuration(noBranch))
+}
