@@ -947,4 +947,12 @@ export const de: Messages = {
   'projects.sessionsTotal': "Zeit in Sessions",
   'projects.sessionsLatest': "Neueste Sessions",
   'projects.sessionsError': "Die Sessions konnten nicht geladen werden.",
+  // followups: GitHub-Commits am Kalendertag und auf der Projektseite
+  'calendar.commits': "Commits",
+  'calendar.commitsOpen': "GitHub-Seite öffnen",
+  'calendar.commitsEmpty': "An diesem Tag gibt es keine Commits auf dem Default-Branch.",
+  'calendar.commitsError': "Die Commits konnten nicht geladen werden.",
+  'projects.commitsMeta': "Default-Branch, in diesem Zeitraum",
+  'projects.commitsOpen': "GitHub-Seite",
+  'projects.commitsError': "Die Commits konnten nicht geladen werden.",
 }

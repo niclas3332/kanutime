@@ -949,6 +949,14 @@ export const en = {
   'projects.sessionsTotal': "Time in sessions",
   'projects.sessionsLatest': "Newest sessions",
   'projects.sessionsError': "The sessions could not be loaded.",
+  // followups: GitHub commits on the calendar day and the project page
+  'calendar.commits': "Commits",
+  'calendar.commitsOpen': "Open GitHub page",
+  'calendar.commitsEmpty': "No commits on the default branch on this day.",
+  'calendar.commitsError': "The commits could not be loaded.",
+  'projects.commitsMeta': "default branch, in this range",
+  'projects.commitsOpen': "GitHub page",
+  'projects.commitsError': "The commits could not be loaded.",
 } as const
 
 export type MessageKey = keyof typeof en

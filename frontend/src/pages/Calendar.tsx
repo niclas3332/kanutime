@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import clsx from 'clsx'
 
-import { useBlocks, useBootstrap, useCalendar, useSessions } from '@/api/queries'
+import { useBlocks, useBootstrap, useCalendar, useGitHub, useGitHubStats, useSessions } from '@/api/queries'
 import type { CalendarDay, CalendarResponse, GoalState } from '@/api/types'
 import { colorFor } from '@/lib/colors'
 import { formatDurationCompact, isZeroTime } from '@/lib/format'
@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, LoadingRows, Skeleton } from '@/components/ui/S
 import { LEVELS, levelsFor } from '@/components/charts/Heatmap'
 import { RankedBars } from '@/components/charts/RankedBars'
 import { TodayTimeline } from '@/components/dashboard/TodayTimeline'
+import { CommitRows } from '@/components/github/Rows'
 import { projectColors } from '@/components/dashboard/shared'
 import { goalDescription } from '@/pages/Goals'
 import { CompactSessionList } from '@/pages/Sessions'
@@ -465,13 +466,68 @@ function DayPanel({ day, entry, goals, loading, future, onOpenProject }: DayPane
 
           {seconds > 0 && <DaySessions day={day} colors={colors} />}
 
-          {/*
-            Place for the GitHub commits of this day (feature "github"). It arrives
-            with its own feature; nothing is shown here until it exists.
-          */}
+          <DayCommits day={day} />
         </div>
       )}
     </Card>
+  )
+}
+
+/** Commits shown before the list folds. */
+const DAY_COMMITS_SHOWN = 8
+
+/**
+ * The day's commits on the default branches with the coding time each one took. Only
+ * there when GitHub is connected and a repo is picked; a day without commits says so,
+ * because commits can land on a day without coding time and the reverse.
+ */
+function DayCommits({ day }: { day: string }) {
+  const t = useT()
+  const [expanded, setExpanded] = useState(false)
+  const range = useMemo(() => ({ from: day, to: addDays(day, 1) }), [day])
+  const stateQuery = useGitHub()
+  const state = stateQuery.data
+  const ready = !!state?.enabled && state.connected && state.repos.length > 0
+  const query = useGitHubStats(range, ready)
+  if (!ready) return null
+
+  const commits = query.data?.commits ?? []
+  const folds = commits.length > DAY_COMMITS_SHOWN
+  const shown = expanded || !folds ? commits : commits.slice(0, DAY_COMMITS_SHOWN)
+
+  return (
+    <section>
+      <div className="mb-2 flex items-baseline gap-3">
+        <h3 className="eyebrow">{t('calendar.commits')}</h3>
+        <Link
+          to={`/github?${new URLSearchParams(range)}`}
+          className="ml-auto text-xs whitespace-nowrap text-accent transition-colors hover:text-fg"
+        >
+          {t('calendar.commitsOpen')}
+        </Link>
+      </div>
+      {query.isPending ? (
+        <LoadingRows rows={2} />
+      ) : query.isError ? (
+        <ErrorState message={t('calendar.commitsError')} onRetry={() => query.refetch()} />
+      ) : commits.length === 0 ? (
+        <EmptyState message={t('calendar.commitsEmpty')} />
+      ) : (
+        <>
+          <CommitRows commits={shown} showRepo={(state?.repos.length ?? 0) > 1} />
+          {folds && (
+            <button
+              type="button"
+              onClick={() => setExpanded((value) => !value)}
+              aria-expanded={expanded}
+              className="mt-2 text-xs text-fg-muted transition-colors hover:text-fg"
+            >
+              {expanded ? t('github.commits.showLess') : t('github.commits.showAll', { n: commits.length })}
+            </button>
+          )}
+        </>
+      )}
+    </section>
   )
 }
 
