@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"path"
 	"strings"
 	"sync"
 
@@ -130,11 +131,24 @@ func (h *AppHandler) registerRedirects(router chi.Router) {
 // RedirectOutOfStaging sends /app/{path} to {path}, keeping the query string so a
 // shared link with a range or a filter still means the same thing.
 func (h *AppHandler) RedirectOutOfStaging(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, stagedAppPrefix)
-	if path == "" {
-		path = "/"
+	http.Redirect(w, r, h.withQuery(h.appBase()+stagedTarget(r.URL.Path), r), http.StatusMovedPermanently)
+}
+
+// stagedTarget turns the client-controlled tail after /app into a path on this origin
+// that starts with exactly one slash. Without that, /app//evil.example (or /app/\evil.example,
+// browsers read a backslash as a slash) would redirect to the protocol-relative
+// //evil.example, i.e. to another host.
+func stagedTarget(urlPath string) string {
+	tail := strings.TrimPrefix(urlPath, stagedAppPrefix)
+	trailingSlash := strings.HasSuffix(tail, "/")
+	tail = strings.ReplaceAll(tail, `\`, "/")
+	// Cleaning a rooted path collapses repeated slashes and resolves "..", so nothing
+	// can climb back to a leading "//".
+	target := path.Clean("/" + tail)
+	if trailingSlash && target != "/" {
+		target += "/"
 	}
-	http.Redirect(w, r, h.withQuery(h.appBase()+path, r), http.StatusMovedPermanently)
+	return target
 }
 
 func (h *AppHandler) RedirectToDashboard(w http.ResponseWriter, r *http.Request) {

@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -171,6 +172,45 @@ func TestApp_OldAppUrlRedirectRestoresTheBasePath(t *testing.T) {
 
 	assert.Equal(t, "/wakapi/summary", serve(router, httptest.NewRequest(http.MethodGet, "/app/summary", nil)).Header().Get("Location"))
 	assert.Equal(t, "/wakapi/", serve(router, httptest.NewRequest(http.MethodGet, "/app", nil)).Header().Get("Location"))
+}
+
+// The tail after /app comes from the client. A tail that starts with a second slash or a
+// backslash would turn the target into a protocol-relative url (//evil.example) that
+// browsers follow to another host, so the redirect has to stay on this origin.
+func TestApp_OldAppUrlRedirectNeverLeavesTheHost(t *testing.T) {
+	for _, basePath := range []string{"", "/wakapi"} {
+		router := newAppRouter(t, func(cfg *config.Config) { cfg.Server.BasePath = basePath })
+
+		for path, expected := range map[string]string{
+			"/app//evil.example/x?y=1":        "/evil.example/x?y=1",
+			"/app//evil.example":              "/evil.example",
+			"/app///evil.example":             "/evil.example",
+			"/app/%5Cevil.example":            "/evil.example",
+			"/app/%5C%5Cevil.example":         "/evil.example",
+			"/app/%5C/evil.example":           "/evil.example",
+			"/app/%2F%2Fevil.example":         "/evil.example",
+			"/app/%2F%5Cevil.example":         "/evil.example",
+			"/app/x/../%5Cevil.example":       "/evil.example",
+			"/app/x/..//evil.example":         "/evil.example",
+			"/app/summary/%5C%5Cevil.example": "/summary/evil.example",
+			"/app":                            "/",
+			"/app/":                           "/",
+			"/app//":                          "/",
+			"/app/summary":                    "/summary",
+			"/app/summary?interval=any":       "/summary?interval=any",
+			"/app/projects/wakapi":            "/projects/wakapi",
+		} {
+			t.Run(basePath+path, func(t *testing.T) {
+				rec := serve(router, httptest.NewRequest(http.MethodGet, path, nil))
+
+				assert.Equal(t, http.StatusMovedPermanently, rec.Code)
+				location := rec.Header().Get("Location")
+				assert.Equal(t, basePath+expected, location)
+				assert.False(t, strings.HasPrefix(location, "//"), "protocol-relative target %q", location)
+				assert.NotContains(t, location, `\`)
+			})
+		}
+	}
 }
 
 // The spec names the dashboard /dashboard; the app's dashboard lives at /summary, so
