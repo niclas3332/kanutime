@@ -31,3 +31,6 @@ wakapi.yml
 # frontend (react spa)
 !frontend/package-lock.json
 .playwright-mcp/
+
+# private agent instructions
+AGENTS.md
