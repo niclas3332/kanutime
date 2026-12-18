@@ -9,6 +9,7 @@ import (
 	conf "github.com/muety/wakapi/config"
 	"github.com/muety/wakapi/helpers"
 	"github.com/muety/wakapi/models"
+	routeutils "github.com/muety/wakapi/routes/utils"
 )
 
 type BootstrapHandler struct {
@@ -50,9 +51,14 @@ type userResponse struct {
 
 	Sharing sharingResponse `json:"sharing"`
 
-	// The WakaTime key itself is never returned - only whether a relay is configured.
-	WakatimeConnected bool   `json:"wakatime_connected"`
-	WakatimeApiUrl    string `json:"wakatime_api_url"`
+	// The WakaTime key and tokens are never returned - only whether a relay is configured
+	// and how: "oauth" (official WakaTime), "api_key" (usually another wakapi) or "".
+	WakatimeConnected  bool   `json:"wakatime_connected"`
+	WakatimeConnection string `json:"wakatime_connection"`
+	WakatimeApiUrl     string `json:"wakatime_api_url"`
+	// WakatimeApiKeyDeprecated is true for an API key connection to the official WakaTime,
+	// which WakaTime deprecated in favour of OAuth (upstream shows a warning for it).
+	WakatimeApiKeyDeprecated bool `json:"wakatime_api_key_deprecated"`
 
 	HasActiveSubscription bool       `json:"has_active_subscription"`
 	SubscribedUntil       *time.Time `json:"subscribed_until"`
@@ -129,10 +135,24 @@ func newUserResponse(user *models.User) *userResponse {
 			ActivityChart: user.ShareActivityChart,
 		},
 
-		WakatimeConnected: user.WakatimeApiKey != "",
-		WakatimeApiUrl:    user.WakatimeApiUrl,
+		WakatimeConnected:        user.WakaTimeAuthHeader() != "",
+		WakatimeConnection:       wakatimeConnection(user),
+		WakatimeApiUrl:           user.WakatimeApiUrl,
+		WakatimeApiKeyDeprecated: user.WakatimeApiKey != "" && routeutils.IsOfficialWakatimeUrl(user.WakaTimeURL(conf.WakatimeApiUrl)),
 
 		HasActiveSubscription: user.HasActiveSubscription(),
 		SubscribedUntil:       subscribedUntil,
 	}
+}
+
+// wakatimeConnection names the active WakaTime connection. The API key takes precedence,
+// as in models.User.WakaTimeAuthHeader.
+func wakatimeConnection(user *models.User) string {
+	switch {
+	case user.WakatimeApiKey != "":
+		return "api_key"
+	case user.WakatimeAccessToken != "":
+		return "oauth"
+	}
+	return ""
 }

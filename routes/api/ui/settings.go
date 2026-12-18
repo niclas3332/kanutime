@@ -116,6 +116,9 @@ func (h *SettingsHandler) RegisterRoutes(router chi.Router) {
 
 	router.Put("/integrations/wakatime", h.UpdateWakatimeIntegration)
 	router.Post("/integrations/wakatime/import", h.ImportWakatime)
+	router.Post("/integrations/wakatime/oauth/connect", h.ConnectWakatimeOAuth)
+	router.Post("/integrations/wakatime/oauth/check", h.CheckWakatimeOAuth)
+	router.Delete("/integrations/wakatime/oauth", h.DisconnectWakatimeOAuth)
 
 	router.Post("/data/regenerate", h.RegenerateSummaries)
 	router.Post("/data/clear", h.ClearData)
@@ -186,6 +189,8 @@ type settingsResponse struct {
 	SubscriptionPrice string `json:"subscription_price"`
 	SupportContact    string `json:"support_contact"`
 	WakatimeApiUrl    string `json:"wakatime_api_url"`
+	// WakatimeOAuthEnabled is false when the server has no WakaTime OAuth app.
+	WakatimeOAuthEnabled bool `json:"wakatime_oauth_enabled"`
 }
 
 func (h *SettingsHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
@@ -253,6 +258,8 @@ func (h *SettingsHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 		SubscriptionPrice: subscriptionPrice,
 		SupportContact:    h.config.App.SupportContact,
 		WakatimeApiUrl:    conf.WakatimeApiUrl,
+
+		WakatimeOAuthEnabled: h.wakatimeOAuthConfig() != nil,
 	})
 }
 

@@ -365,6 +365,11 @@ func main() {
 	subscriptionHandler.RegisterRoutes(rootRouter)
 	miscHandler.RegisterRoutes(rootRouter)
 	publicShareablesHandler.RegisterRoutes(rootRouter)
+	// WakaTime sends the browser back to /settings/oauth/wakatime/callback after the
+	// OAuth login; the login check is the one the app's pages use.
+	uiSettingsHandler.RegisterWakatimeOAuthCallback(rootRouter, middlewares.NewAuthenticateMiddleware(userService).
+		WithRedirectTarget(config.Server.BasePath+"/").
+		WithRedirectErrorMessage("unauthorized").Handler)
 
 	// API route registrations
 	rootApiHandler.RegisterRoutes(apiRouter)
