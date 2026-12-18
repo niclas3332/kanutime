@@ -110,6 +110,24 @@ type GoalProgress struct {
 	History    []GoalPeriod `json:"history"`
 }
 
+// StateOn rates one period that starts on weekday with seconds counted. A running
+// period is "open" unless it has already decided: an "at least" goal that is
+// reached, or an "at most" goal that is exceeded.
+func (g *Goal) StateOn(weekday time.Weekday, seconds float64, running bool) GoalState {
+	switch {
+	case !g.AppliesOn(weekday):
+		return GoalOff
+	case running && g.Direction == GoalAtLeast && !g.met(seconds):
+		return GoalOpen
+	case running && g.Direction == GoalAtMost && g.met(seconds):
+		return GoalOpen
+	case g.met(seconds):
+		return GoalReached
+	default:
+		return GoalMissed
+	}
+}
+
 // EvaluateGoal rates every period covered by days, oldest first; the last day is
 // today. A running period is "open" unless it has already decided: an "at least"
 // goal that is reached, or an "at most" goal that is exceeded. The streak counts
@@ -133,19 +151,7 @@ func EvaluateGoal(goal *Goal, days []GoalDay, startOfWeek time.Weekday) GoalProg
 
 	for i := range periods {
 		p := &periods[i]
-		running := i == len(periods)-1
-		switch {
-		case !goal.AppliesOn(p.From.Weekday()):
-			p.State = GoalOff
-		case running && goal.Direction == GoalAtLeast && !goal.met(p.Seconds):
-			p.State = GoalOpen
-		case running && goal.Direction == GoalAtMost && goal.met(p.Seconds):
-			p.State = GoalOpen
-		case goal.met(p.Seconds):
-			p.State = GoalReached
-		default:
-			p.State = GoalMissed
-		}
+		p.State = goal.StateOn(p.From.Weekday(), p.Seconds, i == len(periods)-1)
 	}
 
 	progress := GoalProgress{History: periods}

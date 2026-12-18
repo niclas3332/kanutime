@@ -77,6 +77,22 @@ func TestGoal_WeeklyCountsWholeWeeksFromTheStartOfWeek(t *testing.T) {
 	assert.Equal(t, 2, progress.Streak)
 }
 
+// StateOn rates one single day, as the calendar shows it: a finished day is reached
+// or missed, only the running day can still be open.
+func TestGoal_StateOnRatesOneDay(t *testing.T) {
+	atLeast := &Goal{Period: GoalPeriodDay, Direction: GoalAtLeast, TargetSeconds: 3600, Weekdays: GoalWorkdays}
+	assert.Equal(t, GoalReached, atLeast.StateOn(time.Monday, 3600, false))
+	assert.Equal(t, GoalMissed, atLeast.StateOn(time.Monday, 3599, false), "a finished day below target is missed, not open")
+	assert.Equal(t, GoalOpen, atLeast.StateOn(time.Monday, 100, true))
+	assert.Equal(t, GoalReached, atLeast.StateOn(time.Monday, 4000, true))
+	assert.Equal(t, GoalOff, atLeast.StateOn(time.Sunday, 4000, false))
+
+	atMost := &Goal{Period: GoalPeriodDay, Direction: GoalAtMost, TargetSeconds: 3600, Weekdays: GoalEveryDay}
+	assert.Equal(t, GoalReached, atMost.StateOn(time.Sunday, 3000, false))
+	assert.Equal(t, GoalOpen, atMost.StateOn(time.Sunday, 3000, true))
+	assert.Equal(t, GoalMissed, atMost.StateOn(time.Sunday, 4000, true))
+}
+
 func TestGoal_Validation(t *testing.T) {
 	valid := Goal{Period: GoalPeriodDay, Direction: GoalAtLeast, TargetSeconds: 60, Weekdays: GoalEveryDay}
 	assert.True(t, valid.IsValid())
