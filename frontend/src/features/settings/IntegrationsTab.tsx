@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { settingsApi, useSettingsAction } from '@/api/settings'
 import type { SettingsResponse } from '@/api/types'
 import { serverConfig } from '@/lib/bootstrap'
+import { useT } from '@/i18n'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, Field, FormActions, TextInput, Toggle } from '@/components/ui/Form'
 
@@ -19,6 +20,7 @@ export function IntegrationsTab({ settings }: { settings: SettingsResponse }) {
 }
 
 function WakatimeCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const connected = settings.user.wakatime_connected
   const [apiKey, setApiKey] = useState('')
   const [apiUrl, setApiUrl] = useState(settings.user.wakatime_api_url)
@@ -30,19 +32,15 @@ function WakatimeCard({ settings }: { settings: SettingsResponse }) {
   const runImport = useSettingsAction(settingsApi.importWakatime, { invalidate: [] })
 
   return (
-    <Card title="WakaTime" meta={connected ? 'connected' : 'not connected'}>
+    <Card title="WakaTime" meta={connected ? t('settings.wakatime.connected') : t('settings.wakatime.notConnected')}>
       <p className="text-sm text-fg-muted">
-        Relay every heartbeat this instance receives on to WakaTime, so you can use both
-        at once. Point the URL at another wakapi instance's{' '}
-        <code className="text-fg">/api/compat/wakatime/v1</code> to forward there instead.
+        {t('settings.wakatime.text')} <code className="text-fg">/api/compat/wakatime/v1</code>{' '}
+        {t('settings.wakatime.textForward')}
       </p>
-      <p className="mt-2 text-xs text-fg-subtle">
-        The operators of this server can read your WakaTime data while this is on. Leave it
-        off if that is not acceptable to you.
-      </p>
+      <p className="mt-2 text-xs text-fg-subtle">{t('settings.wakatime.privacy')}</p>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Field label="API URL" hint={`Leave empty for ${settings.wakatime_api_url}.`}>
+        <Field label={t('settings.wakatime.apiUrl')} hint={t('settings.wakatime.apiUrlHint', { url: settings.wakatime_api_url })}>
           {(id) => (
             <TextInput
               id={id}
@@ -55,8 +53,8 @@ function WakatimeCard({ settings }: { settings: SettingsResponse }) {
           )}
         </Field>
         <Field
-          label="API key"
-          hint={connected ? 'Stored. Disconnect to replace it.' : 'From your WakaTime account settings.'}
+          label={t('settings.wakatime.apiKey')}
+          hint={connected ? t('settings.wakatime.apiKeyStored') : t('settings.wakatime.apiKeyHint')}
         >
           {(id) => (
             <TextInput
@@ -75,8 +73,8 @@ function WakatimeCard({ settings }: { settings: SettingsResponse }) {
       {connected && serverConfig.features.importEnabled && (
         <div className="mt-3">
           <Toggle
-            label="Use the legacy importer"
-            hint="Slower, but works when the normal import keeps failing."
+            label={t('settings.wakatime.legacyImporter')}
+            hint={t('settings.wakatime.legacyImporterHint')}
             checked={legacyImporter}
             onChange={setLegacyImporter}
           />
@@ -98,7 +96,7 @@ function WakatimeCard({ settings }: { settings: SettingsResponse }) {
                 disabled={runImport.state === 'pending'}
                 onClick={() => runImport.run({ use_legacy_importer: legacyImporter })}
               >
-                Import my WakaTime data
+                {t('settings.wakatime.import')}
               </Button>
             )}
             <Button
@@ -106,7 +104,7 @@ function WakatimeCard({ settings }: { settings: SettingsResponse }) {
               disabled={connect.state === 'pending'}
               onClick={() => connect.run({ api_key: '', api_url: '' })}
             >
-              Disconnect
+              {t('settings.wakatime.disconnect')}
             </Button>
           </>
         ) : (
@@ -115,7 +113,7 @@ function WakatimeCard({ settings }: { settings: SettingsResponse }) {
             disabled={!apiKey.trim() || connect.state === 'pending'}
             onClick={() => connect.run({ api_key: apiKey.trim(), api_url: apiUrl.trim() })}
           >
-            Connect
+            {t('settings.wakatime.connect')}
           </Button>
         )}
       </FormActions>
@@ -125,12 +123,13 @@ function WakatimeCard({ settings }: { settings: SettingsResponse }) {
 
 /** A badge url with its live preview and a copy button. */
 function BadgeRow({ url, alt }: { url: string; alt: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
 
   return (
     <li className="flex flex-wrap items-center gap-3 py-2">
       <img src={url} alt={alt} className="h-5 shrink-0" />
-      <code className="min-w-0 flex-1 truncate rounded border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs text-fg-muted">
+      <code className="min-w-0 flex-1 truncate rounded-control border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs text-fg-muted">
         {url}
       </code>
       <Button
@@ -141,35 +140,35 @@ function BadgeRow({ url, alt }: { url: string; alt: string }) {
           )
         }
       >
-        {copied ? 'Copied' : 'Copy'}
+        {copied ? t('settings.copied') : t('settings.copy')}
       </Button>
     </li>
   )
 }
 
 function BadgesCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const user = settings.user
   const base = serverConfig.publicUrl.replace(/\/$/, '')
   const shares = user.sharing.max_days !== 0
 
   const badges = [
-    { url: `${base}/api/badge/${user.id}/interval:today?label=today`, alt: 'Badge for today' },
+    { url: `${base}/api/badge/${user.id}/interval:today?label=today`, alt: t('settings.badges.altToday') },
     {
       url: `${base}/api/badge/${user.id}/interval:30_days?label=last%2030d`,
-      alt: 'Badge for the last 30 days',
+      alt: t('settings.badges.altMonth'),
     },
     {
       url: `https://img.shields.io/endpoint?url=${encodeURIComponent(`${base}/api/compat/shields/v1/${user.id}/interval:all_time`)}&label=All%20time&color=blue`,
-      alt: 'Shields.io badge for all time',
+      alt: t('settings.badges.altShields'),
     },
   ]
 
   return (
-    <Card title="Badges" meta="for a readme or a forum signature">
+    <Card title={t('settings.badges.title')} meta={t('settings.badges.meta')}>
       <p className="text-sm text-fg-muted">
-        Adapt the <code className="text-fg">label</code> and{' '}
-        <code className="text-fg">color</code> parameters to taste. The shields.io endpoint
-        adds their styles on top, and needs an instance the internet can reach.
+        {t('settings.badges.textBefore')} <code className="text-fg">label</code> {t('settings.badges.and')}{' '}
+        <code className="text-fg">color</code> {t('settings.badges.textAfter')}
       </p>
 
       {shares ? (
@@ -179,9 +178,8 @@ function BadgesCard({ settings }: { settings: SettingsResponse }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-3 rounded border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-fg-muted">
-          Badges need public access to your data. Set a visible range under Permissions
-          first.
+        <p className="mt-3 rounded-control border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-fg-muted">
+          {t('settings.badges.needsSharing')}
         </p>
       )}
     </Card>
@@ -189,6 +187,7 @@ function BadgesCard({ settings }: { settings: SettingsResponse }) {
 }
 
 function ReadmeStatsCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const user = settings.user
   const [baseUrl, setBaseUrl] = useState(user.readme_stats_base_url)
   const action = useSettingsAction(settingsApi.updateReadmeStatsBaseUrl)
@@ -201,32 +200,28 @@ function ReadmeStatsCard({ settings }: { settings: SettingsResponse }) {
     `&custom_title=${encodeURIComponent(settings.readme_card_title)}&layout=compact`
 
   return (
-    <Card title="GitHub readme stats" meta="a summary card for your profile">
-      <p className="text-sm text-fg-muted">
-        Which card you get depends on how much you share: 7 days or more gives a weekly
-        card, 366 days a yearly one, everything an all-time one. Needs an instance the
-        internet can reach.
-      </p>
+    <Card title={t('settings.readme.title')} meta={t('settings.readme.meta')}>
+      <p className="text-sm text-fg-muted">{t('settings.readme.text')}</p>
 
       {user.sharing.max_days === 0 ? (
-        <p className="mt-3 rounded border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-fg-muted">
-          This card needs public access to your data. Set a visible range under Permissions
-          first.
+        <p className="mt-3 rounded-control border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-fg-muted">
+          {t('settings.readme.needsSharing')}
         </p>
       ) : (
         <>
-          <img src={cardUrl} alt="Readme stats card preview" className="mt-3 max-w-full rounded" />
+          <img src={cardUrl} alt={t('settings.readme.preview')} className="mt-3 max-w-full rounded-control" />
           <textarea
             readOnly
             rows={4}
             value={cardUrl}
-            className="mt-3 w-full resize-none rounded border border-ink-700 bg-ink-900 px-3 py-2 text-xs text-fg-muted"
+            aria-label={t('settings.readme.url')}
+            className="mt-3 w-full resize-none rounded-control border border-ink-700 bg-ink-900 px-3 py-2 text-xs text-fg-muted"
           />
         </>
       )}
 
       <div className="mt-4 max-w-md">
-        <Field label="Custom github-readme-stats base URL" hint="Empty uses the public instance.">
+        <Field label={t('settings.readme.baseUrl')} hint={t('settings.readme.baseUrlHint')}>
           {(id) => (
             <TextInput
               id={id}
@@ -240,12 +235,8 @@ function ReadmeStatsCard({ settings }: { settings: SettingsResponse }) {
       </div>
 
       <FormActions status={<ActionStatus state={action.state} message={action.message} />}>
-        <Button
-          variant="primary"
-          disabled={action.state === 'pending'}
-          onClick={() => action.run({ base_url: baseUrl.trim() })}
-        >
-          Save
+        <Button variant="primary" disabled={action.state === 'pending'} onClick={() => action.run({ base_url: baseUrl.trim() })}>
+          {t('settings.save')}
         </Button>
       </FormActions>
     </Card>

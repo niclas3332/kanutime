@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { settingsApi, useSettingsAction } from '@/api/settings'
 import type { SettingsResponse } from '@/api/types'
+import { useT, type MessageKey } from '@/i18n'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, Field, FormActions, Select, TextInput, Toggle } from '@/components/ui/Form'
 import { EmptyState } from '@/components/ui/State'
@@ -10,16 +11,16 @@ import { EmptyState } from '@/components/ui/State'
  * Entity types, matching the constants in models/summary.go. Only the types an alias
  * can actually target are offered.
  */
-const ALIAS_TYPES = [
-  { value: 0, label: 'Project' },
-  { value: 1, label: 'Language' },
-  { value: 2, label: 'Editor' },
-  { value: 3, label: 'Operating system' },
-  { value: 4, label: 'Machine' },
-] as const
+const ALIAS_TYPES: { value: number; label: MessageKey }[] = [
+  { value: 0, label: 'settings.aliases.type.project' },
+  { value: 1, label: 'settings.aliases.type.language' },
+  { value: 2, label: 'settings.aliases.type.editor' },
+  { value: 3, label: 'settings.aliases.type.os' },
+  { value: 4, label: 'settings.aliases.type.machine' },
+]
 
-function aliasTypeLabel(type: number): string {
-  return ALIAS_TYPES.find((entry) => entry.value === type)?.label ?? 'Unknown'
+function aliasTypeLabel(type: number): MessageKey {
+  return ALIAS_TYPES.find((entry) => entry.value === type)?.label ?? 'settings.aliases.type.unknown'
 }
 
 export function DataTab({ settings }: { settings: SettingsResponse }) {
@@ -35,13 +36,14 @@ export function DataTab({ settings }: { settings: SettingsResponse }) {
 }
 
 function UnknownProjectsCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const action = useSettingsAction(settingsApi.updateExcludeUnknownProjects)
 
   return (
-    <Card title="Unknown projects">
+    <Card title={t('settings.unknownProjects.title')}>
       <Toggle
-        label="Exclude heartbeats without a project"
-        hint="Editing a loose file outside any project stops counting towards your totals. Changing this regenerates your summaries."
+        label={t('settings.unknownProjects.toggle')}
+        hint={t('settings.unknownProjects.hint')}
         checked={settings.user.exclude_unknown_projects}
         disabled={action.state === 'pending'}
         onChange={(enabled) => action.run({ enabled })}
@@ -54,6 +56,7 @@ function UnknownProjectsCard({ settings }: { settings: SettingsResponse }) {
 }
 
 function AliasesCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const [key, setKey] = useState('')
   const [value, setValue] = useState('')
   const [type, setType] = useState<number>(0)
@@ -69,15 +72,14 @@ function AliasesCard({ settings }: { settings: SettingsResponse }) {
   )
 
   return (
-    <Card title="Aliases" meta="merge two names into one">
+    <Card title={t('settings.aliases.title')} meta={t('settings.aliases.meta')}>
       <p className="text-sm text-fg-muted">
-        Anything tracked under the original name is counted under the alias instead. Use{' '}
-        <code className="text-fg">*</code> to match a group, e.g.{' '}
+        {t('settings.aliases.text')} <code className="text-fg">*</code> {t('settings.aliases.wildcard')}{' '}
         <code className="text-fg">wakapi-*</code>.
       </p>
 
       {settings.aliases.length === 0 ? (
-        <EmptyState message="No aliases yet." />
+        <EmptyState message={t('settings.aliases.empty')} />
       ) : (
         <ul className="mt-3 divide-y divide-ink-700">
           {settings.aliases.map((alias) => (
@@ -85,10 +87,10 @@ function AliasesCard({ settings }: { settings: SettingsResponse }) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline gap-2">
                   <span className="text-sm font-medium text-fg">{alias.key}</span>
-                  <span className="eyebrow">{aliasTypeLabel(alias.type)}</span>
+                  <span className="eyebrow">{t(aliasTypeLabel(alias.type))}</span>
                 </div>
                 <div className="mt-0.5 truncate text-xs text-fg-subtle">
-                  from {alias.values.join(', ')}
+                  {t('settings.aliases.from', { values: alias.values.join(', ') })}
                 </div>
               </div>
               <Button
@@ -96,7 +98,7 @@ function AliasesCard({ settings }: { settings: SettingsResponse }) {
                 disabled={remove.state === 'pending'}
                 onClick={() => remove.run({ key: alias.key, type: alias.type })}
               >
-                Remove
+                {t('settings.remove')}
               </Button>
             </li>
           ))}
@@ -104,20 +106,18 @@ function AliasesCard({ settings }: { settings: SettingsResponse }) {
       )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_10rem]">
-        <Field label="Original name" hint="What your editor reports.">
-          {(id) => (
-            <TextInput id={id} value={value} onChange={(event) => setValue(event.target.value)} />
-          )}
+        <Field label={t('settings.aliases.original')} hint={t('settings.aliases.originalHint')}>
+          {(id) => <TextInput id={id} value={value} onChange={(event) => setValue(event.target.value)} />}
         </Field>
-        <Field label="Shown as" hint="What you want to see.">
+        <Field label={t('settings.aliases.shownAs')} hint={t('settings.aliases.shownAsHint')}>
           {(id) => <TextInput id={id} value={key} onChange={(event) => setKey(event.target.value)} />}
         </Field>
-        <Field label="Type">
+        <Field label={t('settings.aliases.type')}>
           {(id) => (
             <Select id={id} value={type} onChange={(event) => setType(Number(event.target.value))}>
               {ALIAS_TYPES.map((entry) => (
                 <option key={entry.value} value={entry.value}>
-                  {entry.label}
+                  {t(entry.label)}
                 </option>
               ))}
             </Select>
@@ -138,7 +138,7 @@ function AliasesCard({ settings }: { settings: SettingsResponse }) {
           disabled={!key.trim() || !value.trim() || create.state === 'pending'}
           onClick={() => create.run({ key: key.trim(), value: value.trim(), type })}
         >
-          Add alias
+          {t('settings.aliases.add')}
         </Button>
       </FormActions>
     </Card>
@@ -146,6 +146,7 @@ function AliasesCard({ settings }: { settings: SettingsResponse }) {
 }
 
 function LabelsCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const [label, setLabel] = useState('')
   const [selected, setSelected] = useState<string[]>([])
 
@@ -160,13 +161,11 @@ function LabelsCard({ settings }: { settings: SettingsResponse }) {
   )
 
   return (
-    <Card title="Project labels" meta="group projects together">
-      <p className="text-sm text-fg-muted">
-        A label groups several projects so you can filter on all of them at once.
-      </p>
+    <Card title={t('settings.labels.title')} meta={t('settings.labels.meta')}>
+      <p className="text-sm text-fg-muted">{t('settings.labels.text')}</p>
 
       {settings.labels.length === 0 ? (
-        <EmptyState message="No labels yet." />
+        <EmptyState message={t('settings.labels.empty')} />
       ) : (
         <ul className="mt-3 space-y-3">
           {settings.labels.map((group) => (
@@ -176,11 +175,11 @@ function LabelsCard({ settings }: { settings: SettingsResponse }) {
                 {group.projects.map((project) => (
                   <li key={project}>
                     {/* The chip is the project; its × removes just that one assignment. */}
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-ink-700 bg-ink-900 py-1 pr-1 pl-2.5 text-xs text-fg-muted">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-ink-700 bg-ink-800 py-1 pr-1 pl-2.5 text-xs text-fg-muted">
                       {project}
                       <button
                         type="button"
-                        aria-label={`Remove ${project} from ${group.label}`}
+                        aria-label={t('settings.labels.removeProject', { project, label: group.label })}
                         disabled={remove.state === 'pending'}
                         onClick={() => remove.run({ label: group.label, project })}
                         className="flex h-4 w-4 items-center justify-center rounded-full text-fg-subtle transition-colors hover:bg-ink-700 hover:text-danger"
@@ -197,22 +196,17 @@ function LabelsCard({ settings }: { settings: SettingsResponse }) {
       )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Field label="Label">
+        <Field label={t('settings.labels.label')}>
           {(id) => (
-            <TextInput
-              id={id}
-              value={label}
-              placeholder="work"
-              onChange={(event) => setLabel(event.target.value)}
-            />
+            <TextInput id={id} value={label} placeholder="work" onChange={(event) => setLabel(event.target.value)} />
           )}
         </Field>
         <Field
-          label="Projects"
+          label={t('settings.labels.projects')}
           hint={
             selected.length > 0
-              ? `${selected.length} selected - hold ⌘ or Ctrl to pick several.`
-              : 'Hold ⌘ or Ctrl to pick several.'
+              ? t('settings.labels.selected', { n: selected.length })
+              : t('settings.labels.pickHint')
           }
         >
           {(id) => (
@@ -221,10 +215,8 @@ function LabelsCard({ settings }: { settings: SettingsResponse }) {
               multiple
               size={Math.min(6, Math.max(3, settings.projects.length))}
               value={selected}
-              onChange={(event) =>
-                setSelected(Array.from(event.target.selectedOptions, (option) => option.value))
-              }
-              className="w-full rounded border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-fg"
+              onChange={(event) => setSelected(Array.from(event.target.selectedOptions, (option) => option.value))}
+              className="w-full rounded-control border border-ink-700 bg-ink-800 px-3 py-2 text-sm text-fg"
             >
               {settings.projects.map((project) => (
                 <option key={project} value={project}>
@@ -249,7 +241,7 @@ function LabelsCard({ settings }: { settings: SettingsResponse }) {
           disabled={!label.trim() || selected.length === 0 || create.state === 'pending'}
           onClick={() => create.run({ label: label.trim(), projects: selected })}
         >
-          Assign label
+          {t('settings.labels.assign')}
         </Button>
       </FormActions>
     </Card>
@@ -257,6 +249,7 @@ function LabelsCard({ settings }: { settings: SettingsResponse }) {
 }
 
 function LanguageMappingsCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const [extension, setExtension] = useState('')
   const [language, setLanguage] = useState('')
 
@@ -269,13 +262,11 @@ function LanguageMappingsCard({ settings }: { settings: SettingsResponse }) {
   const remove = useSettingsAction(settingsApi.deleteLanguageMapping)
 
   return (
-    <Card title="Language mappings" meta="name a file extension">
-      <p className="text-sm text-fg-muted">
-        Tell wakapi which language a file extension belongs to when your editor does not.
-      </p>
+    <Card title={t('settings.mappings.title')} meta={t('settings.mappings.meta')}>
+      <p className="text-sm text-fg-muted">{t('settings.mappings.text')}</p>
 
       {settings.language_mappings.length === 0 ? (
-        <EmptyState message="No custom mappings. Your editor's own detection is used." />
+        <EmptyState message={t('settings.mappings.empty')} />
       ) : (
         <ul className="mt-3 divide-y divide-ink-700">
           {settings.language_mappings.map((mapping) => (
@@ -289,7 +280,7 @@ function LanguageMappingsCard({ settings }: { settings: SettingsResponse }) {
                 disabled={remove.state === 'pending'}
                 onClick={() => remove.run(mapping.id)}
               >
-                Remove
+                {t('settings.remove')}
               </Button>
             </li>
           ))}
@@ -297,24 +288,14 @@ function LanguageMappingsCard({ settings }: { settings: SettingsResponse }) {
       )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <Field label="Extension" hint="With or without the leading dot.">
+        <Field label={t('settings.mappings.extension')} hint={t('settings.mappings.extensionHint')}>
           {(id) => (
-            <TextInput
-              id={id}
-              value={extension}
-              placeholder="vue"
-              onChange={(event) => setExtension(event.target.value)}
-            />
+            <TextInput id={id} value={extension} placeholder="vue" onChange={(event) => setExtension(event.target.value)} />
           )}
         </Field>
-        <Field label="Language">
+        <Field label={t('settings.mappings.language')}>
           {(id) => (
-            <TextInput
-              id={id}
-              value={language}
-              placeholder="Vue"
-              onChange={(event) => setLanguage(event.target.value)}
-            />
+            <TextInput id={id} value={language} placeholder="Vue" onChange={(event) => setLanguage(event.target.value)} />
           )}
         </Field>
       </div>
@@ -332,7 +313,7 @@ function LanguageMappingsCard({ settings }: { settings: SettingsResponse }) {
           disabled={!extension.trim() || !language.trim() || create.state === 'pending'}
           onClick={() => create.run({ extension: extension.trim(), language: language.trim() })}
         >
-          Add mapping
+          {t('settings.mappings.add')}
         </Button>
       </FormActions>
     </Card>
@@ -340,18 +321,16 @@ function LanguageMappingsCard({ settings }: { settings: SettingsResponse }) {
 }
 
 function TimeoutCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const [minutes, setMinutes] = useState(Math.round(settings.user.heartbeats_timeout_sec / 60))
   const action = useSettingsAction(settingsApi.updateHeartbeatsTimeout)
 
   return (
-    <Card title="Heartbeat timeout">
-      <p className="text-sm text-fg-muted">
-        How long a pause may be before wakapi treats it as the end of a coding session.
-        Longer counts more time; shorter counts less.
-      </p>
+    <Card title={t('settings.timeout.title')}>
+      <p className="text-sm text-fg-muted">{t('settings.timeout.text')}</p>
 
       <div className="mt-3 max-w-48">
-        <Field label="Minutes" hint="Between 1 and 60.">
+        <Field label={t('settings.timeout.minutes')} hint={t('settings.timeout.minutesHint')}>
           {(id) => (
             <TextInput
               id={id}
@@ -366,12 +345,8 @@ function TimeoutCard({ settings }: { settings: SettingsResponse }) {
       </div>
 
       <FormActions status={<ActionStatus state={action.state} message={action.message} />}>
-        <Button
-          variant="primary"
-          disabled={action.state === 'pending'}
-          onClick={() => action.run({ minutes })}
-        >
-          Save timeout
+        <Button variant="primary" disabled={action.state === 'pending'} onClick={() => action.run({ minutes })}>
+          {t('settings.timeout.save')}
         </Button>
       </FormActions>
     </Card>

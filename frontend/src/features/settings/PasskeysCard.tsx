@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { settingsApi, useSettingsAction } from '@/api/settings'
 import type { SettingsResponse } from '@/api/types'
 import { serverConfig } from '@/lib/bootstrap'
-import { formatDate } from '@/lib/format'
+import { useLanguage, useT } from '@/i18n'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, Field, FormActions, TextInput } from '@/components/ui/Form'
 import { EmptyState } from '@/components/ui/State'
@@ -34,7 +34,7 @@ function toBase64Url(buffer: ArrayBuffer): string {
  * Run the browser's registration ceremony and hand the result back as the JSON shape
  * the server parses (protocol.ParseCredentialCreationResponseBytes).
  */
-async function register(raw: unknown): Promise<string> {
+async function register(raw: unknown, noPasskeyMessage: string): Promise<string> {
   const options = (raw as RegistrationOptions).publicKey as unknown as Record<string, unknown>
 
   const publicKey: PublicKeyCredentialCreationOptions = {
@@ -54,7 +54,7 @@ async function register(raw: unknown): Promise<string> {
   }
 
   const credential = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential | null
-  if (!credential) throw new Error('Your browser did not return a passkey.')
+  if (!credential) throw new Error(noPasskeyMessage)
 
   const response = credential.response as AuthenticatorAttestationResponse
   return JSON.stringify({
@@ -69,14 +69,17 @@ async function register(raw: unknown): Promise<string> {
 }
 
 export function PasskeysCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
+  const language = useLanguage()
   const [name, setName] = useState('')
 
   const isLocal = settings.user.auth_type === 'local'
   const supported = typeof window !== 'undefined' && !!window.PublicKeyCredential
+  const day = (value: string) => new Date(value).toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' })
 
   const add = useSettingsAction(async (credentialName: string) => {
     const options = await settingsApi.webauthnRegistrationOptions()
-    const credential = await register(options)
+    const credential = await register(options, t('settings.passkeys.noPasskey'))
     return settingsApi.createWebauthnCredential({ name: credentialName, credential })
   })
 
@@ -85,9 +88,9 @@ export function PasskeysCard({ settings }: { settings: SettingsResponse }) {
   if (!serverConfig.features.webauthnEnabled) return null
 
   return (
-    <Card title="Passkeys" meta="sign in without a password">
+    <Card title={t('settings.passkeys.title')} meta={t('settings.passkeys.meta')}>
       {settings.webauthn_credentials.length === 0 ? (
-        <EmptyState message="No passkeys yet. Add one to sign in with your fingerprint, face or security key." />
+        <EmptyState message={t('settings.passkeys.empty')} />
       ) : (
         <ul className="divide-y divide-ink-700">
           {settings.webauthn_credentials.map((credential) => (
@@ -95,8 +98,8 @@ export function PasskeysCard({ settings }: { settings: SettingsResponse }) {
               <div className="min-w-0">
                 <div className="truncate text-sm text-fg">{credential.name}</div>
                 <div className="tabular text-xs text-fg-subtle">
-                  added {formatDate(credential.created_at)}
-                  {credential.last_used_at && ` · last used ${formatDate(credential.last_used_at)}`}
+                  {t('settings.passkeys.added', { date: day(credential.created_at) })}
+                  {credential.last_used_at && ` · ${t('settings.passkeys.lastUsed', { date: day(credential.last_used_at) })}`}
                 </div>
               </div>
               <Button
@@ -105,26 +108,19 @@ export function PasskeysCard({ settings }: { settings: SettingsResponse }) {
                 disabled={remove.state === 'pending'}
                 onClick={() => remove.run(credential.name)}
               >
-                Remove
+                {t('settings.remove')}
               </Button>
             </li>
           ))}
         </ul>
       )}
 
-      {!isLocal && (
-        <p className="mt-3 text-xs text-fg-subtle">
-          Passkeys are only available for accounts that sign in with a password on this
-          instance.
-        </p>
-      )}
-      {isLocal && !supported && (
-        <p className="mt-3 text-xs text-fg-subtle">This browser does not support passkeys.</p>
-      )}
+      {!isLocal && <p className="mt-3 text-xs text-fg-subtle">{t('settings.passkeys.onlyLocal')}</p>}
+      {isLocal && !supported && <p className="mt-3 text-xs text-fg-subtle">{t('settings.passkeys.unsupported')}</p>}
 
       {isLocal && supported && (
         <div className="mt-4 flex flex-wrap items-end gap-3">
-          <Field label="Name" hint="So you can tell your keys apart later." className="min-w-48 flex-1">
+          <Field label={t('settings.passkeys.name')} hint={t('settings.passkeys.nameHint')} className="min-w-48 flex-1">
             {(id) => (
               <TextInput
                 id={id}
@@ -139,7 +135,7 @@ export function PasskeysCard({ settings }: { settings: SettingsResponse }) {
             disabled={!name.trim() || add.state === 'pending'}
             onClick={() => add.run(name.trim())}
           >
-            Add passkey
+            {t('settings.passkeys.add')}
           </Button>
         </div>
       )}

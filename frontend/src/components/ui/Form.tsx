@@ -2,6 +2,8 @@ import type { ReactNode, SelectHTMLAttributes, InputHTMLAttributes, ButtonHTMLAt
 import { useId } from 'react'
 import clsx from 'clsx'
 
+import { useT } from '@/i18n'
+
 const controlClasses =
   'w-full rounded-control border border-ink-700 bg-ink-800 px-3 py-2 text-sm text-fg placeholder:text-fg-subtle transition-colors focus:border-ink-600 disabled:opacity-50'
 
@@ -117,8 +119,9 @@ export function ActionStatus({
   state: 'idle' | 'pending' | 'success' | 'error'
   message?: string
 }) {
+  const t = useT()
   if (state === 'idle' || !message) {
-    return state === 'pending' ? <span className="text-xs text-fg-subtle">Saving…</span> : null
+    return state === 'pending' ? <span className="text-xs text-fg-subtle">{t('settings.saving')}</span> : null
   }
   return (
     <span

@@ -1,17 +1,40 @@
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import clsx from 'clsx'
 
 import { useLeaderboard } from '@/api/queries'
-import { appUrl } from '@/api/client'
-import { formatDuration } from '@/lib/format'
+import { formatDurationCompact } from '@/lib/format'
+import { useT, type MessageKey } from '@/i18n'
 import { Card } from '@/components/ui/Card'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/ui/State'
 
 /** Medal tints for the first three places, matching the legacy page. */
 const RANK_TINT = ['text-[#e0b64a]', 'text-[#b8c1cc]', 'text-[#c07d50]']
 
+/**
+ * The server names the leaderboard's interval in English (models/interval.go). The
+ * known names are translated here; anything else is shown as sent.
+ */
+const INTERVAL_KEYS: Record<string, MessageKey> = {
+  Today: 'range.today',
+  Yesterday: 'range.yesterday',
+  'This Week': 'range.week',
+  'This Month': 'range.month',
+  'This Year': 'range.year',
+  'Last 7 Days': 'range.last_7_days',
+  'Last 30 Days': 'range.last_30_days',
+  'Last 6 Months': 'range.last_6_months',
+  'Last 12 Months': 'range.last_12_months',
+  'All Time': 'range.any',
+  'Last 24 Hours': 'leaderboard.interval.last24Hours',
+  'Last Week': 'leaderboard.interval.lastWeek',
+  'Last Month': 'leaderboard.interval.lastMonth',
+  'Last 14 Days': 'leaderboard.interval.last14Days',
+  'Last 7 Days from Yesterday': 'leaderboard.interval.last7DaysFromYesterday',
+}
+
 export function LeaderboardPage() {
   const [search, setSearch] = useSearchParams()
+  const t = useT()
   const by = search.get('by') ?? ''
   const key = search.get('key') ?? ''
 
@@ -25,26 +48,37 @@ export function LeaderboardPage() {
     setSearch(next)
   }
 
+  const intervalLabel = query.data?.interval_label
+  const intervalKey = intervalLabel ? INTERVAL_KEYS[intervalLabel] : undefined
+  const max = query.data?.items.reduce((widest, item) => Math.max(widest, item.seconds), 0) ?? 0
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-extrabold tracking-tight text-fg">Leaderboard</h1>
-        {query.data && <span className="eyebrow">{query.data.interval_label}</span>}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-extrabold tracking-tight text-fg">{t('nav.leaderboard')}</h1>
+          {intervalLabel && (
+            <p className="mt-1 text-sm text-fg-subtle">
+              {t('leaderboard.interval', { interval: intervalKey ? t(intervalKey) : intervalLabel })}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded border border-ink-700 p-0.5">
+        <div className="flex rounded-control border border-ink-700 bg-ink-850 p-1" role="group" aria-label={t('leaderboard.ranking')}>
           {[
-            { value: '', label: 'Total' },
-            { value: 'language', label: 'By language' },
+            { value: '', label: t('leaderboard.total') },
+            { value: 'language', label: t('leaderboard.byLanguage') },
           ].map((tab) => (
             <button
               key={tab.value}
               type="button"
+              aria-pressed={by === tab.value}
               onClick={() => setParam('by', tab.value)}
               className={clsx(
-                'rounded px-3 py-1 text-sm transition-colors',
-                by === tab.value ? 'bg-ink-800 text-fg' : 'text-fg-muted hover:text-fg',
+                'rounded-[0.4rem] px-3 py-1 text-sm transition-colors',
+                by === tab.value ? 'bg-ink-750 font-semibold text-fg' : 'text-fg-muted hover:text-fg',
               )}
             >
               {tab.label}
@@ -57,6 +91,7 @@ export function LeaderboardPage() {
             <button
               key={topKey}
               type="button"
+              aria-pressed={topKey.toLowerCase() === query.data!.key.toLowerCase()}
               onClick={() => setParam('key', topKey)}
               className={clsx(
                 'rounded-full border px-2.5 py-1 text-xs transition-colors',
@@ -75,19 +110,19 @@ export function LeaderboardPage() {
           <LoadingRows rows={8} />
         ) : query.isError ? (
           <ErrorState
-            message={`Could not load the leaderboard: ${(query.error as Error).message}`}
+            message={t('leaderboard.loadError', { error: (query.error as Error).message })}
             onRetry={() => query.refetch()}
           />
         ) : query.data!.items.length === 0 ? (
           <EmptyState
-            message="Nobody is on the leaderboard yet. Opt in from your settings to take part."
+            message={t('leaderboard.empty')}
             action={
-              <a
-                href={appUrl('/settings#permissions')}
-                className="rounded border border-ink-600 px-3 py-1.5 text-sm text-fg transition-colors hover:bg-ink-800"
+              <Link
+                to="/settings?tab=permissions"
+                className="rounded-control border border-ink-700 px-3 py-1.5 text-sm text-fg transition-colors hover:border-ink-600"
               >
-                Open permissions
-              </a>
+                {t('leaderboard.openPermissions')}
+              </Link>
             }
           />
         ) : (
@@ -96,30 +131,38 @@ export function LeaderboardPage() {
               <li
                 key={`${item.user_id}-${item.key ?? ''}`}
                 className={clsx(
-                  'flex items-center gap-3 rounded px-2 py-2',
-                  item.is_me && 'bg-accent-soft ring-1 ring-accent/30',
+                  'rounded-control px-2 py-2',
+                  item.is_me ? 'bg-accent-soft' : 'hover:bg-ink-800',
                 )}
               >
-                <span
-                  className={clsx(
-                    'tabular w-8 shrink-0 text-right text-sm',
-                    RANK_TINT[item.rank - 1] ?? 'text-fg-subtle',
-                  )}
-                >
-                  {item.rank}
-                </span>
-                <span className="truncate text-sm text-fg">
-                  {item.user_id}
-                  {item.is_me && <span className="ml-2 text-xs text-accent">you</span>}
-                </span>
-                {item.languages && item.languages.length > 0 && (
-                  <span className="hidden truncate text-xs text-fg-subtle sm:block">
-                    {item.languages.slice(0, 3).join(' · ')}
+                <div className="flex items-center gap-3">
+                  <span
+                    className={clsx(
+                      'tabular w-8 shrink-0 text-right text-sm font-bold',
+                      RANK_TINT[item.rank - 1] ?? 'text-fg-subtle',
+                    )}
+                  >
+                    {item.rank}
                   </span>
-                )}
-                <span className="tabular ml-auto shrink-0 text-sm text-fg-muted">
-                  {formatDuration(item.seconds)}
-                </span>
+                  <span className="min-w-0 truncate text-sm text-fg">
+                    {item.user_id}
+                    {item.is_me && <span className="ml-2 text-xs font-semibold text-accent">{t('leaderboard.you')}</span>}
+                  </span>
+                  {item.languages && item.languages.length > 0 && (
+                    <span className="hidden min-w-0 truncate text-xs text-fg-subtle sm:block">
+                      {item.languages.slice(0, 3).join(' · ')}
+                    </span>
+                  )}
+                  <span className="tabular ml-auto shrink-0 text-sm font-semibold text-fg">
+                    {formatDurationCompact(item.seconds)}
+                  </span>
+                </div>
+                <div className="mt-1.5 ml-11 h-[3px] overflow-hidden rounded-full bg-ink-800" aria-hidden="true">
+                  <div
+                    className="h-full rounded-full bg-accent"
+                    style={{ width: `${max > 0 ? Math.max((item.seconds / max) * 100, 1.5) : 0}%` }}
+                  />
+                </div>
               </li>
             ))}
           </ol>

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { settingsApi, useSettingsAction } from '@/api/settings'
 import type { SettingsResponse, Sharing } from '@/api/types'
 import { serverConfig } from '@/lib/bootstrap'
+import { useT, type MessageKey } from '@/i18n'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, Field, FormActions, Select, Toggle } from '@/components/ui/Form'
 
@@ -10,25 +11,25 @@ import { ActionStatus, Button, Field, FormActions, Select, Toggle } from '@/comp
  * How far back a public visitor may look. -1 is "everything" and 0 is "nothing", which
  * is why the control is a list of named windows rather than a number field.
  */
-const RANGES = [
-  { value: 0, label: 'Nothing' },
-  { value: 1, label: 'Last 24 hours' },
-  { value: 7, label: 'Last 7 days' },
-  { value: 14, label: 'Last 14 days' },
-  { value: 30, label: 'Last 30 days' },
-  { value: 183, label: 'Last 6 months' },
-  { value: 365, label: 'Last 12 months' },
-  { value: -1, label: 'Everything' },
+const RANGES: { value: number; label: MessageKey }[] = [
+  { value: 0, label: 'settings.sharing.range.nothing' },
+  { value: 1, label: 'settings.sharing.range.day' },
+  { value: 7, label: 'settings.sharing.range.week' },
+  { value: 14, label: 'settings.sharing.range.twoWeeks' },
+  { value: 30, label: 'settings.sharing.range.month' },
+  { value: 183, label: 'settings.sharing.range.halfYear' },
+  { value: 365, label: 'settings.sharing.range.year' },
+  { value: -1, label: 'settings.sharing.range.everything' },
 ]
 
-const CATEGORIES: { key: keyof Omit<Sharing, 'max_days'>; label: string }[] = [
-  { key: 'projects', label: 'Projects' },
-  { key: 'languages', label: 'Languages' },
-  { key: 'editors', label: 'Editors' },
-  { key: 'operating_systems', label: 'Operating systems' },
-  { key: 'machines', label: 'Machines' },
-  { key: 'labels', label: 'Labels' },
-  { key: 'activity_chart', label: 'Activity chart' },
+const CATEGORIES: { key: keyof Omit<Sharing, 'max_days'>; label: MessageKey }[] = [
+  { key: 'projects', label: 'breakdown.projects' },
+  { key: 'languages', label: 'breakdown.languages' },
+  { key: 'editors', label: 'breakdown.editors' },
+  { key: 'operating_systems', label: 'breakdown.os' },
+  { key: 'machines', label: 'breakdown.machines' },
+  { key: 'labels', label: 'breakdown.labels' },
+  { key: 'activity_chart', label: 'settings.sharing.activityChart' },
 ]
 
 export function PermissionsTab({ settings }: { settings: SettingsResponse }) {
@@ -41,13 +42,14 @@ export function PermissionsTab({ settings }: { settings: SettingsResponse }) {
 }
 
 function LeaderboardCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const action = useSettingsAction(settingsApi.updateLeaderboardOptIn)
 
   return (
-    <Card title="Public leaderboard">
+    <Card title={t('settings.leaderboard.title')}>
       <Toggle
-        label="Show me on the leaderboard"
-        hint="Your username and total coding time become visible to everyone who can see the leaderboard."
+        label={t('settings.leaderboard.toggle')}
+        hint={t('settings.leaderboard.hint')}
         checked={settings.user.public_leaderboard}
         disabled={action.state === 'pending'}
         onChange={(enabled) => action.run({ enabled })}
@@ -60,6 +62,7 @@ function LeaderboardCard({ settings }: { settings: SettingsResponse }) {
 }
 
 function SharingCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const [sharing, setSharing] = useState<Sharing>(settings.user.sharing)
   const action = useSettingsAction(settingsApi.updateSharing)
 
@@ -67,23 +70,16 @@ function SharingCard({ settings }: { settings: SettingsResponse }) {
   const update = (patch: Partial<Sharing>) => setSharing((current) => ({ ...current, ...patch }))
 
   return (
-    <Card title="Public data" meta="what badges and the public api may show">
-      <p className="text-sm text-fg-muted">
-        These control what someone who is not signed in can read - through badges, the
-        shields.io endpoint and the activity chart image.
-      </p>
+    <Card title={t('settings.sharing.title')} meta={t('settings.sharing.meta')}>
+      <p className="text-sm text-fg-muted">{t('settings.sharing.text')}</p>
 
       <div className="mt-4 max-w-64">
-        <Field label="Visible range" hint="Applies to every category below.">
+        <Field label={t('settings.sharing.range')} hint={t('settings.sharing.rangeHint')}>
           {(id) => (
-            <Select
-              id={id}
-              value={sharing.max_days}
-              onChange={(event) => update({ max_days: Number(event.target.value) })}
-            >
+            <Select id={id} value={sharing.max_days} onChange={(event) => update({ max_days: Number(event.target.value) })}>
               {RANGES.map((range) => (
                 <option key={range.value} value={range.value}>
-                  {range.label}
+                  {t(range.label)}
                 </option>
               ))}
             </Select>
@@ -95,7 +91,7 @@ function SharingCard({ settings }: { settings: SettingsResponse }) {
         {CATEGORIES.map((category) => (
           <Toggle
             key={category.key}
-            label={category.label}
+            label={t(category.label)}
             checked={sharing[category.key]}
             // With nothing shared, the individual switches cannot take effect, so they
             // are disabled rather than left looking meaningful.
@@ -105,19 +101,11 @@ function SharingCard({ settings }: { settings: SettingsResponse }) {
         ))}
       </div>
 
-      {nothingShared && (
-        <p className="mt-2 text-xs text-fg-subtle">
-          Nothing is shared while the range is set to “Nothing”.
-        </p>
-      )}
+      {nothingShared && <p className="mt-2 text-xs text-fg-subtle">{t('settings.sharing.nothingShared')}</p>}
 
       <FormActions status={<ActionStatus state={action.state} message={action.message} />}>
-        <Button
-          variant="primary"
-          disabled={action.state === 'pending'}
-          onClick={() => action.run(sharing)}
-        >
-          Save sharing
+        <Button variant="primary" disabled={action.state === 'pending'} onClick={() => action.run(sharing)}>
+          {t('settings.sharing.save')}
         </Button>
       </FormActions>
     </Card>

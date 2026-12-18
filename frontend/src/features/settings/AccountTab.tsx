@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react'
+import clsx from 'clsx'
 
 import { settingsApi, useSettingsAction } from '@/api/settings'
 import type { SettingsResponse } from '@/api/types'
 import { serverConfig } from '@/lib/bootstrap'
-import { formatDate } from '@/lib/format'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, Field, FormActions, Select, TextInput, Toggle } from '@/components/ui/Form'
-import { LANGUAGES, setLanguage, storedLanguage, useT, type Language } from '@/i18n'
+import { LANGUAGES, setLanguage, storedLanguage, useLanguage, useT, type Language } from '@/i18n'
 import { PasskeysCard } from './PasskeysCard'
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+/** 0 is Sunday, as the server stores start_of_week. */
+function weekdayName(weekday: number, language: Language): string {
+  // 2026-11-01 was a Sunday.
+  return new Date(2026, 10, 1 + weekday).toLocaleDateString(language, { weekday: 'long' })
+}
 
 /**
  * Every IANA zone the browser knows, which is a better source than a checked-in list:
@@ -24,6 +28,8 @@ function timezones(current: string): string[] {
 }
 
 export function AccountTab({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
+  const language = useLanguage()
   const user = settings.user
   const isLocal = user.auth_type === 'local'
 
@@ -34,19 +40,21 @@ export function AccountTab({ settings }: { settings: SettingsResponse }) {
       {isLocal && <PasswordCard />}
       <PasskeysCard settings={settings} />
       {serverConfig.features.invitesEnabled && <InviteCard />}
-      <Card title="Account">
+      <Card title={t('settings.account.title')}>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div>
-            <dt className="eyebrow">Username</dt>
+            <dt className="eyebrow">{t('settings.account.username')}</dt>
             <dd className="text-fg">{user.id}</dd>
           </div>
           <div>
-            <dt className="eyebrow">Signed up</dt>
-            <dd className="tabular text-fg">{formatDate(user.created_at)}</dd>
+            <dt className="eyebrow">{t('settings.account.signedUp')}</dt>
+            <dd className="tabular text-fg">
+              {new Date(user.created_at).toLocaleDateString(language, { day: 'numeric', month: 'long', year: 'numeric' })}
+            </dd>
           </div>
           <div>
-            <dt className="eyebrow">Sign-in method</dt>
-            <dd className="text-fg">{isLocal ? 'Password' : user.auth_type}</dd>
+            <dt className="eyebrow">{t('settings.account.signInMethod')}</dt>
+            <dd className="text-fg">{isLocal ? t('settings.account.password') : user.auth_type}</dd>
           </div>
         </dl>
       </Card>
@@ -55,6 +63,8 @@ export function AccountTab({ settings }: { settings: SettingsResponse }) {
 }
 
 function ProfileCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
+  const language = useLanguage()
   const user = settings.user
   const [email, setEmail] = useState(user.email)
   const [location, setLocation] = useState(user.location)
@@ -65,15 +75,11 @@ function ProfileCard({ settings }: { settings: SettingsResponse }) {
   const action = useSettingsAction(settingsApi.updateProfile)
 
   return (
-    <Card title="Profile">
+    <Card title={t('settings.profile.title')}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
-          label="E-mail address"
-          hint={
-            user.has_active_subscription
-              ? 'Required while your subscription is active.'
-              : 'Used for the weekly report and password resets. Optional.'
-          }
+          label={t('settings.profile.email')}
+          hint={user.has_active_subscription ? t('settings.profile.emailRequired') : t('settings.profile.emailHint')}
         >
           {(id) => (
             <TextInput
@@ -81,12 +87,12 @@ function ProfileCard({ settings }: { settings: SettingsResponse }) {
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@example.com"
+              placeholder={t('settings.profile.emailPlaceholder')}
             />
           )}
         </Field>
 
-        <Field label="Time zone" hint="Decides where your days start and end.">
+        <Field label={t('settings.profile.timezone')} hint={t('settings.profile.timezoneHint')}>
           {(id) => (
             <Select id={id} value={location} onChange={(event) => setLocation(event.target.value)}>
               {zones.map((zone) => (
@@ -98,16 +104,12 @@ function ProfileCard({ settings }: { settings: SettingsResponse }) {
           )}
         </Field>
 
-        <Field label="Week starts on">
+        <Field label={t('settings.profile.weekStart')}>
           {(id) => (
-            <Select
-              id={id}
-              value={startOfWeek}
-              onChange={(event) => setStartOfWeek(Number(event.target.value))}
-            >
-              {WEEKDAYS.map((day, index) => (
-                <option key={day} value={index}>
-                  {day}
+            <Select id={id} value={startOfWeek} onChange={(event) => setStartOfWeek(Number(event.target.value))}>
+              {[0, 1, 2, 3, 4, 5, 6].map((index) => (
+                <option key={index} value={index}>
+                  {weekdayName(index, language)}
                 </option>
               ))}
             </Select>
@@ -117,8 +119,8 @@ function ProfileCard({ settings }: { settings: SettingsResponse }) {
 
       <div className="mt-2">
         <Toggle
-          label="Send me a weekly report"
-          hint={email ? 'Every Friday evening.' : 'Needs an e-mail address.'}
+          label={t('settings.profile.weeklyReport')}
+          hint={email ? t('settings.profile.weeklyReportHint') : t('settings.profile.weeklyReportNeedsEmail')}
           checked={reportsWeekly}
           disabled={!email}
           onChange={setReportsWeekly}
@@ -139,45 +141,66 @@ function ProfileCard({ settings }: { settings: SettingsResponse }) {
             })
           }
         >
-          Save profile
+          {t('settings.profile.save')}
         </Button>
       </FormActions>
     </Card>
   )
 }
 
-/** Applies at once; stored in this browser only, so no save button. */
+/**
+ * The interface language. Applies at once and is stored in this browser only, so there
+ * is no save button.
+ */
 function LanguageCard() {
   const t = useT()
+  const current = useLanguage()
   const [choice, setChoice] = useState<Language | ''>(storedLanguage() ?? '')
 
+  const options: { value: Language | ''; label: string; hint?: string }[] = [
+    ...LANGUAGES.map((language) => ({ value: language.value, label: language.label })),
+    {
+      value: '',
+      label: t('settings.languageAuto'),
+      hint: choice === '' ? LANGUAGES.find((language) => language.value === current)?.label : undefined,
+    },
+  ]
+
   return (
-    <Card title={t('settings.language')}>
-      <Field label={t('settings.language')} hint={t('settings.languageHint')}>
-        {(id) => (
-          <Select
-            id={id}
-            value={choice}
-            onChange={(event) => {
-              const value = event.target.value as Language | ''
-              setChoice(value)
-              setLanguage(value || null)
-            }}
-          >
-            <option value="">{t('settings.languageAuto')}</option>
-            {LANGUAGES.map((language) => (
-              <option key={language.value} value={language.value}>
-                {language.label}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+    <Card title={t('settings.language')} meta={t('settings.languageMeta')}>
+      <div role="radiogroup" aria-label={t('settings.language')} className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const selected = choice === option.value
+          return (
+            <button
+              key={option.value || 'auto'}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => {
+                setChoice(option.value)
+                setLanguage(option.value || null)
+              }}
+              className={clsx(
+                'rounded-control border px-3 py-2 text-left text-sm transition-colors',
+                selected
+                  ? 'border-accent/50 bg-accent-soft font-semibold text-fg'
+                  : 'border-ink-700 bg-ink-800 text-fg-muted hover:border-ink-600 hover:text-fg',
+              )}
+            >
+              {option.label}
+              {option.hint && <span className="ml-1.5 font-normal text-fg-subtle">({option.hint})</span>}
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-3 text-xs text-fg-subtle">{t('settings.languageHint')}</p>
     </Card>
   )
 }
 
 function PasswordCard() {
+  const t = useT()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -194,9 +217,9 @@ function PasswordCard() {
   const mismatch = repeat.length > 0 && next !== repeat
 
   return (
-    <Card title="Password">
+    <Card title={t('settings.password.title')}>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Current password">
+        <Field label={t('settings.password.current')}>
           {(id) => (
             <TextInput
               id={id}
@@ -207,7 +230,7 @@ function PasswordCard() {
             />
           )}
         </Field>
-        <Field label="New password" hint="At least 6 characters.">
+        <Field label={t('settings.password.new')} hint={t('settings.password.newHint')}>
           {(id) => (
             <TextInput
               id={id}
@@ -218,7 +241,7 @@ function PasswordCard() {
             />
           )}
         </Field>
-        <Field label="Repeat new password" hint={mismatch ? 'The two entries differ.' : undefined}>
+        <Field label={t('settings.password.repeat')} hint={mismatch ? t('settings.password.mismatch') : undefined}>
           {(id) => (
             <TextInput
               id={id}
@@ -235,11 +258,9 @@ function PasswordCard() {
         <Button
           variant="primary"
           disabled={action.state === 'pending' || !current || !next || mismatch}
-          onClick={() =>
-            action.run({ password_old: current, password_new: next, password_repeat: repeat })
-          }
+          onClick={() => action.run({ password_old: current, password_new: next, password_repeat: repeat })}
         >
-          Change password
+          {t('settings.password.change')}
         </Button>
       </FormActions>
     </Card>
@@ -247,27 +268,25 @@ function PasswordCard() {
 }
 
 function InviteCard() {
+  const t = useT()
   const [link, setLink] = useState('')
   const [copied, setCopied] = useState(false)
 
   const action = useSettingsAction(
     async () => {
       const result = await settingsApi.createInvite()
-      return { ...result, message: 'Invite link created.' }
+      return { ...result, message: t('settings.invite.created') }
     },
     { invalidate: [], onSuccess: (result) => setLink((result as { link: string }).link) },
   )
 
   return (
-    <Card title="Invite a friend">
-      <p className="text-sm text-fg-muted">
-        An invite link lets one person sign up on this instance, even when open signup is
-        off.
-      </p>
+    <Card title={t('settings.invite.title')}>
+      <p className="text-sm text-fg-muted">{t('settings.invite.text')}</p>
 
       {link && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded border border-ink-700 bg-ink-900 px-3 py-2 text-xs text-fg">
+          <code className="min-w-0 flex-1 truncate rounded-control border border-ink-700 bg-ink-900 px-3 py-2 text-xs text-fg">
             {link}
           </code>
           <Button
@@ -278,14 +297,14 @@ function InviteCard() {
               )
             }}
           >
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? t('settings.copied') : t('settings.copy')}
           </Button>
         </div>
       )}
 
       <FormActions status={<ActionStatus state={action.state} message={action.message} />}>
         <Button disabled={action.state === 'pending'} onClick={() => action.run(undefined as never)}>
-          Create invite link
+          {t('settings.invite.create')}
         </Button>
       </FormActions>
     </Card>
