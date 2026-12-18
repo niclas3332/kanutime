@@ -23,7 +23,7 @@ type NavItem = {
 type NavGroup = { label: MessageKey; items: NavItem[] }
 
 const RESOURCES = [
-  { href: serverConfig.branding.footerUrl || 'https://github.com/niclas3332/wakapi', label: 'GitHub' },
+  { href: serverConfig.branding.footerUrl || 'https://github.com/niclas3332/kanutime', label: 'GitHub' },
   { href: 'https://wakatime.com', label: 'WakaTime' },
 ]
 

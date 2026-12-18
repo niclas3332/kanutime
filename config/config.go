@@ -168,7 +168,7 @@ type brandingConfig struct {
 	LogoUrl string `yaml:"logo_url" default:"" env:"WAKAPI_BRANDING_LOGO_URL"`
 	// FooterText and FooterUrl replace the version/database line the legacy footer showed.
 	FooterText string `yaml:"footer_text" default:"KanuTime · a wakapi fork" env:"WAKAPI_BRANDING_FOOTER_TEXT"`
-	FooterUrl  string `yaml:"footer_url" default:"https://github.com/niclas3332/wakapi" env:"WAKAPI_BRANDING_FOOTER_URL"`
+	FooterUrl  string `yaml:"footer_url" default:"https://github.com/niclas3332/kanutime" env:"WAKAPI_BRANDING_FOOTER_URL"`
 
 	ActivityTitle string `yaml:"activity_title" default:"" env:"WAKAPI_BRANDING_ACTIVITY_TITLE"`
 	// Empty by default: a chart embedded elsewhere should not silently pull an image

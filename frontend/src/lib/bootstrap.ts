@@ -56,7 +56,7 @@ const DEV_FALLBACK: ServerConfig = {
     instanceName: 'Wakapi',
     logoUrl: '',
     footerText: 'a wakapi fork',
-    footerUrl: 'https://github.com/niclas3332/wakapi',
+    footerUrl: 'https://github.com/niclas3332/kanutime',
   },
   features: {
     leaderboardEnabled: true,
