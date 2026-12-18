@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { settingsApi, useSettingsAction } from '@/api/settings'
 import type { SettingsResponse } from '@/api/types'
 import { appUrl } from '@/api/client'
+import { useT } from '@/i18n'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, Field, FormActions, TextInput, Toggle } from '@/components/ui/Form'
 
@@ -17,16 +18,17 @@ export function ApiKeysTab({ settings }: { settings: SettingsResponse }) {
 
 /** A key is a secret: hidden by default, revealed on request, copyable either way. */
 function KeyValue({ value }: { value: string }) {
+  const t = useT()
   const [revealed, setRevealed] = useState(false)
   const [copied, setCopied] = useState(false)
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <code className="min-w-0 flex-1 truncate rounded border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs text-fg-muted">
+      <code className="min-w-0 flex-1 truncate rounded-control border border-ink-700 bg-ink-900 px-3 py-1.5 text-xs text-fg-muted">
         {revealed ? value : '•'.repeat(Math.min(value.length, 36))}
       </code>
       <Button onClick={() => setRevealed((current) => !current)}>
-        {revealed ? 'Hide' : 'Show'}
+        {revealed ? t('settings.apiKeys.hide') : t('settings.apiKeys.show')}
       </Button>
       <Button
         onClick={() =>
@@ -36,25 +38,25 @@ function KeyValue({ value }: { value: string }) {
           )
         }
       >
-        {copied ? 'Copied' : 'Copy'}
+        {copied ? t('settings.copied') : t('settings.copy')}
       </Button>
     </div>
   )
 }
 
 function KeyListCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const reset = useSettingsAction(settingsApi.resetApiKey)
   const remove = useSettingsAction(settingsApi.deleteApiKey)
   const [confirmingReset, setConfirmingReset] = useState(false)
 
   return (
-    <Card title="API keys">
+    <Card title={t('settings.apiKeys.title')}>
       <p className="text-sm text-fg-muted">
-        Your editor plugins authenticate with these. See{' '}
+        {t('settings.apiKeys.text')}{' '}
         <a href={appUrl('/setup')} className="text-accent hover:text-fg">
-          how to set up an editor
+          {t('settings.apiKeys.setupLink')}
         </a>
-        .
       </p>
 
       <ul className="mt-3 space-y-4">
@@ -62,9 +64,9 @@ function KeyListCard({ settings }: { settings: SettingsResponse }) {
           <li key={key.api_key}>
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-fg">{key.label}</span>
-              {key.read_only && <span className="eyebrow">read only</span>}
+              {key.read_only && <span className="eyebrow">{t('settings.apiKeys.readOnlyBadge')}</span>}
               {key.primary ? (
-                <span className="eyebrow">main key</span>
+                <span className="eyebrow">{t('settings.apiKeys.mainKey')}</span>
               ) : (
                 <Button
                   variant="danger"
@@ -72,7 +74,7 @@ function KeyListCard({ settings }: { settings: SettingsResponse }) {
                   disabled={remove.state === 'pending'}
                   onClick={() => remove.run(key.api_key)}
                 >
-                  Delete
+                  {t('settings.delete')}
                 </Button>
               )}
             </div>
@@ -91,10 +93,8 @@ function KeyListCard({ settings }: { settings: SettingsResponse }) {
       >
         {confirmingReset ? (
           <>
-            <span className="text-xs text-fg-muted">
-              Every editor plugin stops working until you paste the new key.
-            </span>
-            <Button onClick={() => setConfirmingReset(false)}>Cancel</Button>
+            <span className="text-xs text-fg-muted">{t('settings.apiKeys.regenerateWarning')}</span>
+            <Button onClick={() => setConfirmingReset(false)}>{t('settings.cancel')}</Button>
             <Button
               variant="danger"
               disabled={reset.state === 'pending'}
@@ -103,11 +103,11 @@ function KeyListCard({ settings }: { settings: SettingsResponse }) {
                 reset.run(undefined as never)
               }}
             >
-              Regenerate anyway
+              {t('settings.apiKeys.regenerateAnyway')}
             </Button>
           </>
         ) : (
-          <Button onClick={() => setConfirmingReset(true)}>Regenerate main key</Button>
+          <Button onClick={() => setConfirmingReset(true)}>{t('settings.apiKeys.regenerate')}</Button>
         )}
       </FormActions>
     </Card>
@@ -115,31 +115,29 @@ function KeyListCard({ settings }: { settings: SettingsResponse }) {
 }
 
 function NewKeyCard() {
+  const t = useT()
   const [label, setLabel] = useState('')
   const [readOnly, setReadOnly] = useState(false)
 
   const create = useSettingsAction(
     async (input: { label: string; read_only: boolean }) => {
       const key = await settingsApi.createApiKey(input)
-      return { ...key, message: `Created “${key.label}”.` }
+      return { ...key, message: t('settings.apiKeys.created', { label: key.label }) }
     },
     { onSuccess: () => setLabel('') },
   )
 
   return (
-    <Card title="Add an API key">
-      <p className="text-sm text-fg-muted">
-        A separate key for a script or a second machine, so you can revoke it on its own
-        without touching your editors.
-      </p>
+    <Card title={t('settings.apiKeys.newTitle')}>
+      <p className="text-sm text-fg-muted">{t('settings.apiKeys.newText')}</p>
 
       <div className="mt-3 max-w-md">
-        <Field label="Name">
+        <Field label={t('settings.apiKeys.name')}>
           {(id) => (
             <TextInput
               id={id}
               value={label}
-              placeholder="CI pipeline"
+              placeholder={t('settings.apiKeys.namePlaceholder')}
               onChange={(event) => setLabel(event.target.value)}
             />
           )}
@@ -148,8 +146,8 @@ function NewKeyCard() {
 
       <div className="mt-2">
         <Toggle
-          label="Read only"
-          hint="Can read your statistics but not submit heartbeats."
+          label={t('settings.apiKeys.readOnly')}
+          hint={t('settings.apiKeys.readOnlyHint')}
           checked={readOnly}
           onChange={setReadOnly}
         />
@@ -161,7 +159,7 @@ function NewKeyCard() {
           disabled={!label.trim() || create.state === 'pending'}
           onClick={() => create.run({ label: label.trim(), read_only: readOnly })}
         >
-          Create key
+          {t('settings.apiKeys.create')}
         </Button>
       </FormActions>
     </Card>

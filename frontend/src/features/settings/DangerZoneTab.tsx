@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { settingsApi, useSettingsAction } from '@/api/settings'
 import type { SettingsResponse } from '@/api/types'
 import { appUrl } from '@/api/client'
+import { useT } from '@/i18n'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, Field, FormActions, TextInput } from '@/components/ui/Form'
 
@@ -33,12 +34,7 @@ function ConfirmBox({
     <div className="flex flex-wrap items-end gap-3">
       <Field label={label} hint={hint} className="min-w-56 flex-1">
         {(id) => (
-          <TextInput
-            id={id}
-            value={typed}
-            placeholder={expect}
-            onChange={(event) => setTyped(event.target.value)}
-          />
+          <TextInput id={id} value={typed} placeholder={expect} onChange={(event) => setTyped(event.target.value)} />
         )}
       </Field>
       <Button
@@ -67,18 +63,15 @@ export function DangerZoneTab({ settings }: { settings: SettingsResponse }) {
 }
 
 function RegenerateCard() {
+  const t = useT()
   const action = useSettingsAction(settingsApi.regenerateSummaries, { invalidate: [] })
 
   return (
-    <Card title="Regenerate summaries">
-      <p className="text-sm text-fg-muted">
-        Throws away the pre-computed summaries and rebuilds them from your heartbeats. Do
-        this after changing your heartbeat timeout or your aliases. Your raw data is not
-        touched.
-      </p>
+    <Card title={t('settings.regenerate.title')}>
+      <p className="text-sm text-fg-muted">{t('settings.regenerate.text')}</p>
       <FormActions status={<ActionStatus state={action.state} message={action.message} />}>
         <Button disabled={action.state === 'pending'} onClick={() => action.run(undefined as never)}>
-          Regenerate
+          {t('settings.regenerate.button')}
         </Button>
       </FormActions>
     </Card>
@@ -86,6 +79,7 @@ function RegenerateCard() {
 }
 
 function UsernameCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const [username, setUsername] = useState('')
 
   const action = useSettingsAction(settingsApi.changeUsername, {
@@ -98,14 +92,11 @@ function UsernameCard({ settings }: { settings: SettingsResponse }) {
   })
 
   return (
-    <Card title="Change username">
-      <p className="text-sm text-fg-muted">
-        Your username is part of every badge and public URL, so old links stop working.
-        You will be signed out and have to log in again.
-      </p>
+    <Card title={t('settings.username.title')}>
+      <p className="text-sm text-fg-muted">{t('settings.username.text')}</p>
 
       <div className="mt-3 flex flex-wrap items-end gap-3">
-        <Field label="New username" hint="No spaces." className="min-w-56 flex-1">
+        <Field label={t('settings.username.new')} hint={t('settings.username.newHint')} className="min-w-56 flex-1">
           {(id) => (
             <TextInput
               id={id}
@@ -120,7 +111,7 @@ function UsernameCard({ settings }: { settings: SettingsResponse }) {
           disabled={!username.trim() || username.trim() === settings.user.id || action.state === 'pending'}
           onClick={() => action.run({ username: username.trim() })}
         >
-          Change username
+          {t('settings.username.button')}
         </Button>
       </div>
 
@@ -132,20 +123,18 @@ function UsernameCard({ settings }: { settings: SettingsResponse }) {
 }
 
 function ClearDataCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const action = useSettingsAction(settingsApi.clearData, { invalidate: [] })
 
   return (
-    <Card title="Delete all coding data">
-      <p className="text-sm text-fg-muted">
-        Removes every heartbeat, duration and summary. Your account and settings stay.
-        This cannot be undone.
-      </p>
+    <Card title={t('settings.clearData.title')}>
+      <p className="text-sm text-fg-muted">{t('settings.clearData.text')}</p>
       <div className="mt-3">
         <ConfirmBox
           expect={settings.user.id}
-          label="Type your username to confirm"
-          hint="This deletes all of your tracked activity."
-          actionLabel="Delete my data"
+          label={t('settings.confirmUsername')}
+          hint={t('settings.clearData.hint')}
+          actionLabel={t('settings.clearData.button')}
           disabled={action.state === 'pending'}
           onConfirm={() => action.run(undefined as never)}
         />
@@ -158,22 +147,21 @@ function ClearDataCard({ settings }: { settings: SettingsResponse }) {
 }
 
 function DeleteAccountCard({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
   const action = useSettingsAction(settingsApi.deleteAccount, {
     invalidate: [],
     onSuccess: () => window.location.assign(appUrl('/')),
   })
 
   return (
-    <Card title="Delete account">
-      <p className="text-sm text-fg-muted">
-        Removes your account and everything belonging to it. This cannot be undone.
-      </p>
+    <Card title={t('settings.deleteAccount.title')}>
+      <p className="text-sm text-fg-muted">{t('settings.deleteAccount.text')}</p>
       <div className="mt-3">
         <ConfirmBox
           expect={settings.user.id}
-          label="Type your username to confirm"
-          hint="Your account and all of its data will be deleted."
-          actionLabel="Delete my account"
+          label={t('settings.confirmUsername')}
+          hint={t('settings.deleteAccount.hint')}
+          actionLabel={t('settings.deleteAccount.button')}
           disabled={action.state === 'pending'}
           onConfirm={() => action.run(undefined as never)}
         />

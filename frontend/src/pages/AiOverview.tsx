@@ -450,7 +450,7 @@ function CostList({ rows, emptyMessage }: { rows: CostRow[]; emptyMessage: strin
                   }}
                 />
               </div>
-              <div className="tabular mt-1 truncate text-xs text-fg-subtle">
+              <div className="tabular mt-1 text-xs leading-snug text-fg-subtle">
                 {t('ai.costRowDetail', {
                   tokens: formatTokens(row.tokens),
                   lines: formatCount(row.lines),

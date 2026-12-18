@@ -1,7 +1,7 @@
 import type { SettingsResponse } from '@/api/types'
 import { appUrl } from '@/api/client'
 import { serverConfig } from '@/lib/bootstrap'
-import { formatDate } from '@/lib/format'
+import { useLanguage, useT } from '@/i18n'
 import { Card } from '@/components/ui/Card'
 
 /**
@@ -13,22 +13,19 @@ import { Card } from '@/components/ui/Card'
  * place for it to go wrong.
  */
 export function SubscriptionTab({ settings }: { settings: SettingsResponse }) {
+  const t = useT()
+  const language = useLanguage()
   const user = settings.user
   const retention = serverConfig.dataRetentionMonths
 
   return (
     <>
-      <Card title="Subscription">
-        <p className="text-sm text-fg-muted">
-          Wakapi is free to use. A subscription for {settings.subscription_price} per month
-          keeps your full history instead of the standard retention window, and you can
-          cancel at any time.
-        </p>
+      <Card title={t('settings.subscription.title')}>
+        <p className="text-sm text-fg-muted">{t('settings.subscription.text', { price: settings.subscription_price })}</p>
 
         {retention > 0 && (
-          <p className="mt-3 rounded border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-fg-muted">
-            Without a subscription, coding activity older than {retention} months is
-            deleted daily. With one, everything is kept.
+          <p className="mt-3 rounded-control border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-fg-muted">
+            {t('settings.subscription.retention', { months: retention })}
           </p>
         )}
 
@@ -36,15 +33,22 @@ export function SubscriptionTab({ settings }: { settings: SettingsResponse }) {
           {user.has_active_subscription ? (
             <div className="space-y-3">
               <p className="text-sm text-fg">
-                Active
-                {user.subscribed_until && ` until ${formatDate(user.subscribed_until)}`}.
+                {user.subscribed_until
+                  ? t('settings.subscription.activeUntil', {
+                      date: new Date(user.subscribed_until).toLocaleDateString(language, {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      }),
+                    })
+                  : t('settings.subscription.active')}
               </p>
               <form method="post" action={appUrl('/subscription/portal')}>
                 <button
                   type="submit"
                   className="rounded-control bg-accent px-3 py-1.5 text-sm font-medium text-on-accent transition hover:brightness-110"
                 >
-                  Manage subscription
+                  {t('settings.subscription.manage')}
                 </button>
               </form>
             </div>
@@ -54,32 +58,29 @@ export function SubscriptionTab({ settings }: { settings: SettingsResponse }) {
                 type="submit"
                 className="rounded-control bg-accent px-3 py-1.5 text-sm font-medium text-on-accent transition hover:brightness-110"
               >
-                Subscribe for {settings.subscription_price} / month
+                {t('settings.subscription.subscribe', { price: settings.subscription_price })}
               </button>
             </form>
           ) : (
-            <p className="text-sm text-fg-muted">
-              Add an e-mail address under Account before subscribing.
-            </p>
+            <p className="text-sm text-fg-muted">{t('settings.subscription.needsEmail')}</p>
           )}
         </div>
 
         <p className="mt-4 text-xs text-fg-subtle">
-          Your e-mail address and any billing details you enter are processed by Stripe
-          under their{' '}
+          {t('settings.subscription.stripeBefore')}{' '}
           <a
             href="https://stripe.com/privacy"
             target="_blank"
             rel="noreferrer noopener"
             className="text-accent hover:text-fg"
           >
-            privacy policy
+            {t('settings.subscription.privacyPolicy')}
           </a>
-          . A new subscription can take a minute to show up here.
+          {t('settings.subscription.stripeAfter')}
           {settings.support_contact && (
             <>
               {' '}
-              Problems?{' '}
+              {t('settings.subscription.problems')}{' '}
               <a href={`mailto:${settings.support_contact}`} className="text-accent hover:text-fg">
                 {settings.support_contact}
               </a>

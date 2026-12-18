@@ -3,6 +3,7 @@ import clsx from 'clsx'
 
 import { useSettings } from '@/api/settings'
 import { serverConfig } from '@/lib/bootstrap'
+import { useT, type MessageKey } from '@/i18n'
 import { ErrorState, LoadingRows } from '@/components/ui/State'
 import { Card } from '@/components/ui/Card'
 import { AccountTab } from '@/features/settings/AccountTab'
@@ -26,6 +27,21 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'admin', label: 'Admin' },
   { id: 'danger', label: 'Danger zone' },
 ]
+
+/**
+ * Translated tab names. A tab without an entry shows its `label` as written, so a new
+ * tab works before it has its own message key.
+ */
+const TAB_KEYS: Partial<Record<TabId, MessageKey>> = {
+  account: 'settings.tab.account',
+  data: 'settings.tab.data',
+  permissions: 'settings.tab.permissions',
+  integrations: 'settings.tab.integrations',
+  'api-keys': 'settings.tab.apiKeys',
+  subscription: 'settings.tab.subscription',
+  admin: 'settings.tab.admin',
+  danger: 'settings.tab.danger',
+}
 
 /**
  * Fragments the server-rendered settings page used for its tabs.
@@ -54,6 +70,7 @@ function tabFromLegacyHash(): TabId | null {
 export function SettingsPage() {
   const [search, setSearch] = useSearchParams()
   const settingsQuery = useSettings()
+  const t = useT()
 
   const data = settingsQuery.data
   const isAdmin = data?.user.is_admin ?? false
@@ -76,40 +93,45 @@ export function SettingsPage() {
   if (settingsQuery.isError) {
     return (
       <ErrorState
-        message={`Could not load your settings: ${(settingsQuery.error as Error).message}`}
+        message={t('settings.loadError', { error: (settingsQuery.error as Error).message })}
         onRetry={() => settingsQuery.refetch()}
       />
     )
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-3xl font-extrabold tracking-tight text-fg">Settings</h1>
+    <div className="max-w-5xl space-y-4">
+      <h1 className="text-3xl font-extrabold tracking-tight text-fg">{t('nav.settings')}</h1>
 
       {/*
         Tabs scroll horizontally rather than wrapping: a wrapped tab bar changes height
         as the window narrows and pushes the content around while reading.
       */}
-      <nav className="-mx-1 overflow-x-auto">
-        <ul className="flex min-w-max gap-1 border-b border-ink-700 px-1">
-          {tabs.map((tab) => (
-            <li key={tab.id}>
-              <button
-                type="button"
-                onClick={() => selectTab(tab.id)}
-                aria-current={active === tab.id ? 'page' : undefined}
-                className={clsx(
-                  'block border-b-2 px-3 py-2 text-sm transition-colors',
-                  active === tab.id
-                    ? 'border-accent text-fg'
-                    : 'border-transparent text-fg-muted hover:text-fg',
-                  tab.id === 'danger' && active !== tab.id && 'text-danger/70 hover:text-danger',
-                )}
-              >
-                {tab.label}
-              </button>
-            </li>
-          ))}
+      <nav className="-mx-1 overflow-x-auto px-1 pb-1" aria-label={t('nav.settings')}>
+        <ul className="flex w-max min-w-full gap-1 rounded-control border border-ink-700 bg-ink-850 p-1">
+          {tabs.map((tab) => {
+            const key = TAB_KEYS[tab.id]
+            return (
+              <li key={tab.id}>
+                <button
+                  type="button"
+                  onClick={() => selectTab(tab.id)}
+                  aria-current={active === tab.id ? 'page' : undefined}
+                  className={clsx(
+                    'block rounded-[0.4rem] px-3 py-1.5 text-sm whitespace-nowrap transition-colors',
+                    active === tab.id ? 'bg-ink-750 font-semibold' : 'hover:bg-ink-800',
+                    tab.id === 'danger'
+                      ? 'text-danger'
+                      : active === tab.id
+                        ? 'text-fg'
+                        : 'text-fg-muted hover:text-fg',
+                  )}
+                >
+                  {key ? t(key) : tab.label}
+                </button>
+              </li>
+            )
+          })}
         </ul>
       </nav>
 

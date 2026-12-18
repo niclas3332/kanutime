@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { settingsApi, useBranding, useSettingsAction } from '@/api/settings'
 import type { Branding } from '@/api/types'
+import { useT, type MessageKey } from '@/i18n'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, Field, FormActions, TextInput } from '@/components/ui/Form'
 import { ErrorState, LoadingRows } from '@/components/ui/State'
@@ -9,47 +10,35 @@ import { AiPricesCard } from './AiPricesCard'
 
 type FieldSpec = {
   key: keyof Branding
-  label: string
-  hint?: string
+  label: MessageKey
+  hint?: MessageKey
   type?: 'text' | 'url' | 'color'
 }
 
 const IDENTITY: FieldSpec[] = [
-  { key: 'instance_name', label: 'Instance name', hint: 'Shown next to the logo.' },
-  {
-    key: 'logo_url',
-    label: 'Logo',
-    hint: 'An https URL, an absolute path, or a data:image/svg+xml URI.',
-    type: 'url',
-  },
-  { key: 'footer_text', label: 'Footer text' },
-  { key: 'footer_url', label: 'Footer link', type: 'url' },
+  { key: 'instance_name', label: 'settings.admin.instanceName', hint: 'settings.admin.instanceNameHint' },
+  { key: 'logo_url', label: 'settings.admin.logo', hint: 'settings.admin.logoHint', type: 'url' },
+  { key: 'footer_text', label: 'settings.admin.footerText' },
+  { key: 'footer_url', label: 'settings.admin.footerUrl', type: 'url' },
 ]
 
 const BADGES: FieldSpec[] = [
-  {
-    key: 'badge_label',
-    label: 'Badge label',
-    hint: 'The left half of /api/badge/... Overridable per request with ?label=.',
-  },
-  {
-    key: 'badge_color',
-    label: 'Badge color',
-    hint: 'A hex triplet or a shields.io colour name.',
-  },
-  { key: 'readme_card_title', label: 'Readme card title' },
+  { key: 'badge_label', label: 'settings.admin.badgeLabel', hint: 'settings.admin.badgeLabelHint' },
+  { key: 'badge_color', label: 'settings.admin.badgeColor', hint: 'settings.admin.badgeColorHint' },
+  { key: 'readme_card_title', label: 'settings.admin.readmeTitle' },
 ]
 
 const ACTIVITY: FieldSpec[] = [
-  { key: 'activity_title', label: 'Attribution title' },
-  { key: 'activity_logo_url', label: 'Attribution logo', hint: 'Empty leaves it off.', type: 'url' },
-  { key: 'activity_color_min_dark', label: 'Dark: no activity', type: 'color' },
-  { key: 'activity_color_max_dark', label: 'Dark: busiest day', type: 'color' },
-  { key: 'activity_color_min_light', label: 'Light: no activity', type: 'color' },
-  { key: 'activity_color_max_light', label: 'Light: busiest day', type: 'color' },
+  { key: 'activity_title', label: 'settings.admin.activityTitle' },
+  { key: 'activity_logo_url', label: 'settings.admin.activityLogo', hint: 'settings.admin.activityLogoHint', type: 'url' },
+  { key: 'activity_color_min_dark', label: 'settings.admin.minDark', type: 'color' },
+  { key: 'activity_color_max_dark', label: 'settings.admin.maxDark', type: 'color' },
+  { key: 'activity_color_min_light', label: 'settings.admin.minLight', type: 'color' },
+  { key: 'activity_color_max_light', label: 'settings.admin.maxLight', type: 'color' },
 ]
 
 export function AdminTab() {
+  const t = useT()
   const query = useBranding(true)
   const [draft, setDraft] = useState<Branding | null>(null)
   const [rejected, setRejected] = useState<string[]>([])
@@ -69,7 +58,7 @@ export function AdminTab() {
   if (query.isError) {
     return (
       <ErrorState
-        message={`Could not load the branding: ${(query.error as Error).message}`}
+        message={t('settings.admin.loadError', { error: (query.error as Error).message })}
         onRetry={() => query.refetch()}
       />
     )
@@ -94,13 +83,13 @@ export function AdminTab() {
           return (
             <Field
               key={spec.key}
-              label={spec.label}
+              label={t(spec.label)}
               hint={
                 rejected.includes(spec.key)
-                  ? 'Rejected - the default is in use.'
+                  ? t('settings.admin.rejected')
                   : inherited
-                    ? `In use: ${effective[spec.key] || 'none'}`
-                    : spec.hint
+                    ? t('settings.admin.inUse', { value: effective[spec.key] || t('settings.admin.none') })
+                    : spec.hint && t(spec.hint)
               }
             >
               {(id) =>
@@ -108,10 +97,10 @@ export function AdminTab() {
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      aria-label={spec.label}
+                      aria-label={t(spec.label)}
                       value={draft![spec.key] || effective[spec.key]}
                       onChange={(event) => update(spec.key, event.target.value)}
-                      className="h-9 w-10 shrink-0 rounded border border-ink-700 bg-ink-900"
+                      className="h-9 w-10 shrink-0 rounded-control border border-ink-700 bg-ink-800"
                     />
                     <TextInput
                       id={id}
@@ -147,29 +136,20 @@ export function AdminTab() {
           setRejected([])
         }}
       >
-        Clear all overrides
+        {t('settings.admin.clearAll')}
       </Button>
-      <Button
-        variant="primary"
-        disabled={action.state === 'pending'}
-        onClick={() => action.run(draft!)}
-      >
-        Save branding
+      <Button variant="primary" disabled={action.state === 'pending'} onClick={() => action.run(draft!)}>
+        {t('settings.admin.save')}
       </Button>
     </FormActions>
   )
 
   return (
     <>
-      <Card title="Instance identity">
-        <p className="text-sm text-fg-muted">
-          These apply to everyone on this instance. A field left blank falls back to the
-          config file, and the badge label, readme card title and chart attribution fall
-          back to the instance name — so renaming the instance renames all three. Reload
-          the page after saving to see the header change.
-        </p>
+      <Card title={t('settings.admin.identity')}>
+        <p className="text-sm text-fg-muted">{t('settings.admin.identityText')}</p>
         <div className="mt-4">{renderFields(IDENTITY)}</div>
-        <div className="mt-4 flex items-center gap-2 rounded border border-ink-700 bg-ink-900 px-3 py-2">
+        <div className="mt-4 flex items-center gap-2 rounded-control border border-ink-700 bg-ink-900 px-3 py-2">
           {draft.logo_url || effective.logo_url ? (
             <img src={draft.logo_url || effective.logo_url} alt="" className="h-5 w-5 object-contain" />
           ) : (
@@ -179,17 +159,14 @@ export function AdminTab() {
             />
           )}
           <span className="text-sm text-fg">{draft.instance_name || effective.instance_name}</span>
-          <span className="eyebrow ml-auto">preview</span>
+          <span className="eyebrow ml-auto">{t('settings.admin.preview')}</span>
         </div>
       </Card>
 
-      <Card title="Badges and cards">{renderFields(BADGES)}</Card>
+      <Card title={t('settings.admin.badges')}>{renderFields(BADGES)}</Card>
 
-      <Card title="Activity chart">
-        <p className="text-sm text-fg-muted">
-          Days are shaded between these two colours by quartile, so the busiest quarter of
-          your active days gets the strongest one.
-        </p>
+      <Card title={t('settings.admin.activity')}>
+        <p className="text-sm text-fg-muted">{t('settings.admin.activityText')}</p>
         <div className="mt-4">{renderFields(ACTIVITY)}</div>
         {save}
       </Card>

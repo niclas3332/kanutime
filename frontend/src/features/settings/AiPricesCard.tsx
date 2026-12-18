@@ -5,6 +5,7 @@ import type { AIPriceTable } from '@/api/types'
 import { Card } from '@/components/ui/Card'
 import { ActionStatus, Button, FormActions, TextInput } from '@/components/ui/Form'
 import { ErrorState, LoadingRows } from '@/components/ui/State'
+import { useT, type MessageKey } from '@/i18n'
 
 /**
  * One editable row. The stored shape is model → version → price, but nesting is
@@ -55,6 +56,7 @@ function rebuild(rows: PriceRow[]): AIPriceTable {
 }
 
 export function AiPricesCard() {
+  const t = useT()
   const query = useAIPrices(true)
   const [rows, setRows] = useState<PriceRow[] | null>(null)
   const [filter, setFilter] = useState('')
@@ -81,14 +83,14 @@ export function AiPricesCard() {
   if (query.isError) {
     return (
       <ErrorState
-        message={`Could not load the price table: ${(query.error as Error).message}`}
+        message={t('settings.prices.loadError', { error: (query.error as Error).message })}
         onRetry={() => query.refetch()}
       />
     )
   }
   if (query.isPending || !rows || !query.data) {
     return (
-      <Card title="AI model prices">
+      <Card title={t('settings.prices.title')}>
         <LoadingRows rows={6} />
       </Card>
     )
@@ -97,41 +99,42 @@ export function AiPricesCard() {
   const update = (id: number, patch: Partial<PriceRow>) =>
     setRows((current) => current?.map((row) => (row.id === id ? { ...row, ...patch } : row)) ?? null)
 
+  const priceColumns: Record<'input' | 'cachedInput' | 'output', MessageKey> = {
+    input: 'settings.prices.input',
+    cachedInput: 'settings.prices.cacheRead',
+    output: 'settings.prices.output',
+  }
+
   return (
     <Card
-      title="AI model prices"
-      meta={query.data.customized ? 'customised' : 'built-in defaults'}
+      title={t('settings.prices.title')}
+      meta={query.data.customized ? t('settings.prices.customised') : t('settings.prices.defaults')}
     >
-      <p className="text-sm text-fg-muted">
-        Cost per million tokens, used to price the AI screens. A model with no entry
-        contributes nothing to the cost and is reported as unpriced rather than free.
-        When a heartbeat's version cannot be determined, the model's newest entry
-        applies; when no cache price is set, the input price is used.
-      </p>
+      <p className="text-sm text-fg-muted">{t('settings.prices.text')}</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <TextInput
           type="search"
           value={filter}
-          placeholder="Filter by model"
-          aria-label="Filter by model"
+          placeholder={t('settings.prices.filter')}
+          aria-label={t('settings.prices.filter')}
           onChange={(event) => setFilter(event.target.value)}
           className="max-w-56"
         />
         <span className="text-xs text-fg-subtle">
-          {visible.length} of {rows.length} entries
+          {t('settings.prices.count', { shown: visible.length, total: rows.length })}
         </span>
       </div>
 
-      <div className="mt-3 max-h-[28rem] overflow-auto rounded border border-ink-700">
+      <div className="mt-3 max-h-[28rem] overflow-auto rounded-control border border-ink-700">
         <table className="w-full min-w-[38rem] text-sm">
           <thead className="sticky top-0 bg-ink-850">
             <tr className="border-b border-ink-700 text-left">
-              <th className="eyebrow px-2 py-2 font-normal">Model</th>
-              <th className="eyebrow px-2 py-2 font-normal">Version</th>
-              <th className="eyebrow px-2 py-2 font-normal">Input</th>
-              <th className="eyebrow px-2 py-2 font-normal">Cache read</th>
-              <th className="eyebrow px-2 py-2 font-normal">Output</th>
+              <th className="eyebrow px-2 py-2 font-normal">{t('settings.prices.model')}</th>
+              <th className="eyebrow px-2 py-2 font-normal">{t('settings.prices.version')}</th>
+              <th className="eyebrow px-2 py-2 font-normal">{t(priceColumns.input)}</th>
+              <th className="eyebrow px-2 py-2 font-normal">{t(priceColumns.cachedInput)}</th>
+              <th className="eyebrow px-2 py-2 font-normal">{t(priceColumns.output)}</th>
               <th className="px-2 py-2" />
             </tr>
           </thead>
@@ -141,14 +144,14 @@ export function AiPricesCard() {
                 <td className="px-2 py-1.5">
                   <TextInput
                     value={row.model}
-                    aria-label="Model"
+                    aria-label={t('settings.prices.model')}
                     onChange={(event) => update(row.id, { model: event.target.value })}
                   />
                 </td>
                 <td className="px-2 py-1.5">
                   <TextInput
                     value={row.version}
-                    aria-label="Version"
+                    aria-label={t('settings.prices.version')}
                     onChange={(event) => update(row.id, { version: event.target.value })}
                   />
                 </td>
@@ -159,7 +162,7 @@ export function AiPricesCard() {
                       min={0}
                       step="0.01"
                       value={row[field]}
-                      aria-label={field}
+                      aria-label={t(priceColumns[field])}
                       onChange={(event) => update(row.id, { [field]: event.target.value })}
                       className="tabular"
                     />
@@ -170,7 +173,7 @@ export function AiPricesCard() {
                     variant="danger"
                     onClick={() => setRows((current) => current?.filter((r) => r.id !== row.id) ?? null)}
                   >
-                    Remove
+                    {t('settings.remove')}
                   </Button>
                 </td>
               </tr>
@@ -195,7 +198,7 @@ export function AiPricesCard() {
             ])
           }
         >
-          Add model
+          {t('settings.prices.add')}
         </Button>
         {/*
           Discards the stored table rather than saving a copy of the defaults, so a
@@ -205,14 +208,14 @@ export function AiPricesCard() {
           disabled={!query.data.customized || reset.state === 'pending'}
           onClick={() => reset.run(undefined as never)}
         >
-          Use built-in prices
+          {t('settings.prices.useDefaults')}
         </Button>
         <Button
           variant="primary"
           disabled={action.state === 'pending'}
           onClick={() => action.run(rebuild(rows))}
         >
-          Save prices
+          {t('settings.prices.save')}
         </Button>
       </FormActions>
     </Card>
