@@ -15,6 +15,8 @@ export const de: Messages = {
   'nav.apiDocs': 'API-Dokumentation',
   'nav.menu': 'Menü',
   'header.logout': 'Abmelden',
+  'header.login': 'Anmelden',
+  'header.signup': 'Registrieren',
 
   'range.today': 'Heute',
   'range.yesterday': 'Gestern',

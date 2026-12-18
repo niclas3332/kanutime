@@ -41,10 +41,15 @@ type RequestOptions = {
   body?: unknown
   params?: URLSearchParams | Record<string, string>
   signal?: AbortSignal
+  /**
+   * Off for requests that guests may make on a public page (the leaderboard): a 401
+   * then throws without sending the visitor to the login page.
+   */
+  redirectOnUnauthorized?: boolean
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, params, signal } = options
+  const { method = 'GET', body, params, signal, redirectOnUnauthorized = true } = options
 
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (method !== 'GET' && method !== 'HEAD') {
@@ -61,6 +66,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   })
 
   if (response.status === 401) {
+    if (!redirectOnUnauthorized) throw new ApiError(401, 'unauthorized')
     // The session expired mid-visit. The login page is server-rendered, so this is a
     // full navigation rather than a client-side route change.
     window.location.assign(appUrl('/login'))

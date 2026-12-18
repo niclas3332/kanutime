@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { request } from './client'
+import { ApiError, request } from './client'
 import { normalizeSummaryResponse } from './normalize'
 import type {
   AIFilesResponse,
@@ -25,11 +25,22 @@ import type {
   WrappedResponse,
 } from './types'
 
-/** The signed-in user changes rarely; settings mutations invalidate this key. */
+/**
+ * The signed-in user changes rarely; settings mutations invalidate this key.
+ * `null` means a guest: only the public leaderboard is served to guests, every other
+ * page is redirected to the login page by the server before the app loads.
+ */
 export function useBootstrap() {
   return useQuery({
     queryKey: ['bootstrap'],
-    queryFn: () => request<BootstrapResponse>('/bootstrap'),
+    queryFn: async (): Promise<BootstrapResponse | null> => {
+      try {
+        return await request<BootstrapResponse>('/bootstrap', { redirectOnUnauthorized: false })
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) return null
+        throw error
+      }
+    },
     staleTime: Infinity,
   })
 }

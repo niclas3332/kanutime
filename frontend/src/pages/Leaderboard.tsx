@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router'
 import clsx from 'clsx'
 
-import { useLeaderboard } from '@/api/queries'
+import { useBootstrap, useLeaderboard } from '@/api/queries'
 import { formatDurationCompact } from '@/lib/format'
 import { useT, type MessageKey } from '@/i18n'
 import { Card } from '@/components/ui/Card'
@@ -39,6 +39,8 @@ export function LeaderboardPage() {
   const key = search.get('key') ?? ''
 
   const query = useLeaderboard(by, key)
+  // Guests cannot open the settings, so the empty state offers them no link there.
+  const guest = useBootstrap().data === null
 
   function setParam(name: string, value: string) {
     const next = new URLSearchParams(search)
@@ -117,12 +119,14 @@ export function LeaderboardPage() {
           <EmptyState
             message={t('leaderboard.empty')}
             action={
-              <Link
-                to="/settings?tab=permissions"
-                className="rounded-control border border-ink-700 px-3 py-1.5 text-sm text-fg transition-colors hover:border-ink-600"
-              >
-                {t('leaderboard.openPermissions')}
-              </Link>
+              guest ? undefined : (
+                <Link
+                  to="/settings?tab=permissions"
+                  className="rounded-control border border-ink-700 px-3 py-1.5 text-sm text-fg transition-colors hover:border-ink-600"
+                >
+                  {t('leaderboard.openPermissions')}
+                </Link>
+              )
             }
           />
         ) : (

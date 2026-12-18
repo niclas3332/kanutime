@@ -17,6 +17,8 @@ export const en = {
   'nav.apiDocs': 'API docs',
   'nav.menu': 'Menu',
   'header.logout': 'Log out',
+  'header.login': 'Log in',
+  'header.signup': 'Sign up',
 
   'range.today': 'Today',
   'range.yesterday': 'Yesterday',
