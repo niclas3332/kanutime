@@ -10,6 +10,8 @@
   <img src="https://img.shields.io/github/license/niclas3332/kanutime">
   <a href="https://github.com/niclas3332/kanutime/pkgs/container/kanutime"><img src="https://img.shields.io/badge/image-ghcr.io%2Fniclas3332%2Fkanutime-ffc53d"></a>
   <img src="https://img.shields.io/badge/UI-English%20%7C%20Deutsch-a98bff">
+  <a href="https://github.com/sponsors/niclas3332"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors"></a>
+  <a href="https://www.paypal.com/paypalme/niclas3332"><img src="https://img.shields.io/badge/donate-PayPal-003087?logo=paypal"></a>
 </p>
 
 <div align="center">
@@ -21,6 +23,8 @@
     <a href="#-configuration-options">Configuration</a>
     <span> | </span>
     <a href="https://github.com/niclas3332/kanutime/issues">Issues</a>
+    <span> | </span>
+    <a href="#-support">Support</a>
   </h3>
 </div>
 
@@ -625,6 +629,13 @@ See [this comment](https://github.com/muety/wakapi/issues/716#issuecomment-26688
 * 💻 [Code] Alternative heartbeats export script - [wakapiexporter.nim](https://github.com/theAkito/mini-tools-nim/tree/master/generic/web/wakapiexporter) (`Nim`)
 * 💻 [Code] Wakapi Helm chart for K8s deployments - [andreymaznyak/wakapi-helm-chart](https://github.com/andreymaznyak/wakapi-helm-chart) (`YAML`)
 * 🗒 [Article] [Wakamonth: hours reporting tool](https://bitstillery.com/2024/01/09/wakamonth-hours-reporting-tool/)
+
+## 💛 Support
+
+If KanuTime is useful to you, you can support its development:
+
+* [GitHub Sponsors](https://github.com/sponsors/niclas3332)
+* [PayPal](https://www.paypal.com/paypalme/niclas3332)
 
 ## 🙏 Thanks
 
