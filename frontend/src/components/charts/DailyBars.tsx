@@ -69,6 +69,12 @@ export function DailyBars({ items, colors }: { items: TimelineItem[]; colors?: M
   // they stay apart on a phone screen too.
   const columnGap = days.length > 14 ? 'gap-[3px]' : 'gap-2'
   const labelEvery = days.length <= 8 ? 1 : Math.ceil(days.length / 7)
+  // A phone fits about half as many labels: below sm every second of them stays
+  // empty, so neighbouring dates do not run into each other.
+  const phoneEvery = labelEvery * 2
+  // The last column's label is aligned to the right edge where it would stick out of
+  // the chart: on phones always, on wider screens when the columns are narrow.
+  const lastAlign = days.length <= 8 ? 'justify-center max-sm:justify-end' : 'justify-end'
 
   return (
     <div>
@@ -160,7 +166,10 @@ export function DailyBars({ items, colors }: { items: TimelineItem[]; colors?: M
           {days.map((day, index) => (
             // The label may run wider than its column; the columns between two labels
             // are empty, so it overflows into them.
-            <div key={day.date} className="flex min-w-0 max-w-20 flex-1 justify-center whitespace-nowrap">
+            <div
+              key={day.date}
+              className={`flex min-w-0 max-w-20 flex-1 whitespace-nowrap ${index === days.length - 1 ? lastAlign : 'justify-center'} ${index % phoneEvery !== 0 ? 'max-sm:invisible' : ''}`}
+            >
               {index % labelEvery === 0 ? formatDateShort(day.date, language) : ''}
             </div>
           ))}
