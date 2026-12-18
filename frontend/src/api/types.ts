@@ -423,3 +423,100 @@ export type Goal = GoalInput & {
     history: { from: string; seconds: number; state: GoalState }[]
   }
 }
+
+export type GitHubStatus = 'ok' | 'token_invalid' | 'token_unreadable'
+
+export type GitHubRepo = {
+  id: number
+  github_id: number
+  full_name: string
+  default_branch: string
+  private: boolean
+  /** Project override; empty means the project with the repo's name. */
+  project: string
+  effective_project: string
+  last_sync_at: string | null
+  last_error: string
+}
+
+/** The GitHub connection as Settings shows it. Never carries the token. */
+export type GitHubState = {
+  enabled: boolean
+  /** Why the feature is off: the secrets key is "missing" or "invalid". */
+  disabled_reason: '' | 'missing' | 'invalid'
+  connected: boolean
+  login: string
+  status: GitHubStatus | ''
+  last_sync_at: string | null
+  last_error: string
+  paused_until: string | null
+  repos: GitHubRepo[]
+}
+
+export type GitHubRemoteRepo = {
+  github_id: number
+  full_name: string
+  default_branch: string
+  private: boolean
+  archived: boolean
+  pushed_at: string
+}
+
+export type GitHubCommit = {
+  sha: string
+  repo: string
+  project: string
+  message: string
+  committed_at: string
+  additions: number | null
+  deletions: number | null
+  /** Coding time on the project since the previous commit. */
+  seconds: number
+  /** The previous commit is older than 30 days or missing; the time counts 30 days back. */
+  capped: boolean
+}
+
+export type GitHubPullRequest = {
+  repo: string
+  number: number
+  title: string
+  state: 'open' | 'merged' | 'closed'
+  draft: boolean
+  opened_at: string
+  merged_at: string | null
+  closed_at: string | null
+  merge_seconds: number | null
+}
+
+export type GitHubProjectTime = {
+  project: string
+  seconds: number
+  last_commit_at?: string
+}
+
+export type GitHubStats = {
+  connected: boolean
+  repo_count: number
+  from: string
+  to: string
+  totals: {
+    commits: number
+    additions: number
+    deletions: number
+    commits_with_lines: number
+    pull_requests_opened: number
+    pull_requests_merged: number
+    pull_requests_closed: number
+    pull_requests_open: number
+    median_merge_seconds: number | null
+    coded_seconds: number
+    linked_seconds: number
+    uncommitted_seconds: number
+    seconds_per_commit: number | null
+  }
+  daily: { date: string; commits: number; seconds: number; linked_seconds: number }[]
+  commits: GitHubCommit[]
+  pull_requests: GitHubPullRequest[]
+  uncommitted: GitHubProjectTime[]
+  unlinked: GitHubProjectTime[]
+}

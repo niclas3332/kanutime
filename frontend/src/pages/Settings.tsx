@@ -13,14 +13,16 @@ import { ApiKeysTab } from '@/features/settings/ApiKeysTab'
 import { SubscriptionTab } from '@/features/settings/SubscriptionTab'
 import { DangerZoneTab } from '@/features/settings/DangerZoneTab'
 import { AdminTab } from '@/features/settings/AdminTab'
+import { GitHubTab } from '@/features/settings/GitHubTab'
 
-type TabId = 'account' | 'data' | 'permissions' | 'integrations' | 'api-keys' | 'subscription' | 'admin' | 'danger'
+type TabId = 'account' | 'data' | 'permissions' | 'integrations' | 'github' | 'api-keys' | 'subscription' | 'admin' | 'danger'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'account', label: 'Account' },
   { id: 'data', label: 'Data' },
   { id: 'permissions', label: 'Permissions' },
   { id: 'integrations', label: 'Integrations' },
+  { id: 'github', label: 'GitHub' },
   { id: 'api-keys', label: 'API keys' },
   { id: 'subscription', label: 'Subscription' },
   { id: 'admin', label: 'Admin' },
@@ -123,6 +125,7 @@ export function SettingsPage() {
           {active === 'data' && <DataTab settings={data} />}
           {active === 'permissions' && <PermissionsTab settings={data} />}
           {active === 'integrations' && <IntegrationsTab settings={data} />}
+          {active === 'github' && <GitHubTab />}
           {active === 'api-keys' && <ApiKeysTab settings={data} />}
           {active === 'subscription' && <SubscriptionTab settings={data} />}
           {active === 'admin' && <AdminTab />}
