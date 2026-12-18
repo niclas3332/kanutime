@@ -221,6 +221,9 @@ func (h *SessionsHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return entry
 	}
 	for key, worked := range su.TimePerDay(filtered, tz) {
+		if worked <= 0 {
+			continue // only hidden sessions (single heartbeats) on that day
+		}
 		day(key).Seconds = secondsFromDuration(worked)
 	}
 	for key, count := range switches {
