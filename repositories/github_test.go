@@ -190,3 +190,61 @@ func (suite *GitHubRepositoryTestSuite) TestDeleteRepoAndUserData() {
 	suite.db.Model(&models.GitHubCommit{}).Where("user_id = ?", "bob").Count(&commits)
 	suite.Equal(int64(1), commits)
 }
+
+// The sync writes its state back minutes after it loaded the rows. A repo or a
+// connection deleted meanwhile must stay deleted.
+func (suite *GitHubRepositoryTestSuite) TestSyncStateUpdatesDoNotCreateDeletedRows() {
+	repo := suite.addRepo("alice", 1)
+	conn := &models.GitHubConnection{UserID: "alice", Login: "octo", TokenSealed: "x", Status: models.GitHubStatusOK}
+	suite.NoError(suite.repo.SaveConnection(conn))
+	suite.NoError(suite.repo.DeleteUserData("alice"))
+
+	now := models.CustomTime(suite.base)
+	repo.LastSyncAt = &now
+	conn.LastSyncAt = &now
+	suite.NoError(suite.repo.UpdateRepoSyncState(repo))
+	suite.NoError(suite.repo.UpdateConnectionSyncState(conn))
+
+	repos, _ := suite.repo.GetRepos("alice")
+	suite.Empty(repos)
+	stored, _ := suite.repo.GetConnection("alice")
+	suite.Nil(stored)
+}
+
+// Only the columns the sync owns are written; what the user set meanwhile (project,
+// a new token) stays.
+func (suite *GitHubRepositoryTestSuite) TestSyncStateUpdatesWriteOnlyTheSyncColumns() {
+	repo := suite.addRepo("alice", 1)
+	conn := &models.GitHubConnection{UserID: "alice", Login: "octo", TokenSealed: "old", Status: models.GitHubStatusOK}
+	suite.NoError(suite.repo.SaveConnection(conn))
+
+	// the user changes things while the sync holds its copies
+	changedRepo := *repo
+	changedRepo.Project = "renamed"
+	suite.NoError(suite.repo.SaveRepo(&changedRepo))
+	suite.NoError(suite.repo.SaveConnection(&models.GitHubConnection{UserID: "alice", Login: "octo", TokenSealed: "new", Status: models.GitHubStatusOK}))
+
+	now := models.CustomTime(suite.base)
+	repo.LastSyncAt = &now
+	repo.LastError = "boom"
+	repo.CommitsETag = "etag"
+	repo.CommitsSyncedAt = &now
+	conn.LastSyncAt = &now
+	conn.LastError = "partly"
+	conn.Status = models.GitHubStatusTokenInvalid
+	suite.NoError(suite.repo.UpdateRepoSyncState(repo))
+	suite.NoError(suite.repo.UpdateConnectionSyncState(conn))
+
+	repos, _ := suite.repo.GetRepos("alice")
+	if suite.Len(repos, 1) {
+		suite.Equal("renamed", repos[0].Project)
+		suite.Equal("boom", repos[0].LastError)
+		suite.Equal("etag", repos[0].CommitsETag)
+		suite.NotNil(repos[0].CommitsSyncedAt)
+	}
+	stored, _ := suite.repo.GetConnection("alice")
+	suite.Equal("new", stored.TokenSealed)
+	suite.Equal("partly", stored.LastError)
+	suite.Equal(models.GitHubStatusTokenInvalid, stored.Status)
+	suite.NotNil(stored.LastSyncAt)
+}

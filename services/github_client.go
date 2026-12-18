@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -54,6 +55,9 @@ type githubClient struct {
 	http      *http.Client
 	remaining int
 	reset     time.Time
+	// ctx ends the requests of a sync that was stopped (see GitHubService.lockForChange);
+	// nil means context.Background().
+	ctx context.Context
 }
 
 func newGitHubClient(baseURL, token string) *githubClient {
@@ -202,7 +206,11 @@ func (c *githubClient) get(target, etag string, out interface{}) (*ghPage, error
 		return nil, &GitHubRateLimitError{Until: c.reset}
 	}
 
-	req, err := http.NewRequest(http.MethodGet, target, nil)
+	ctx := c.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -37,6 +37,13 @@ type fakeGitHub struct {
 	headers  map[string]string
 	login    string // overrides the login of /user
 	lastAuth string
+	hook     func(*http.Request) // runs before a request is answered, e.g. to hold it
+}
+
+func (f *fakeGitHub) setHook(hook func(*http.Request)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hook = hook
 }
 
 func newFakeGitHub(t *testing.T) *fakeGitHub {
@@ -66,8 +73,11 @@ func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.calls[r.URL.Path]++
 	f.lastAuth = r.Header.Get("Authorization")
-	status, headers, login := f.status, f.headers, f.login
+	status, headers, login, hook := f.status, f.headers, f.login, f.hook
 	f.mu.Unlock()
+	if hook != nil {
+		hook(r)
+	}
 
 	for k, v := range headers {
 		w.Header().Set(k, v)

@@ -195,10 +195,12 @@ type IGitHubRepository interface {
 	GetConnection(string) (*models.GitHubConnection, error)
 	GetConnections() ([]*models.GitHubConnection, error)
 	SaveConnection(*models.GitHubConnection) error
+	UpdateConnectionSyncState(*models.GitHubConnection) error
 	DeleteUserData(string) error
 	GetRepos(string) ([]*models.GitHubRepo, error)
 	InsertRepo(*models.GitHubRepo) error
 	SaveRepo(*models.GitHubRepo) error
+	UpdateRepoSyncState(*models.GitHubRepo) error
 	DeleteRepo(uint) error
 	InsertCommits([]*models.GitHubCommit) error
 	GetKnownShas(uint, []string) (map[string]bool, error)
