@@ -1125,3 +1125,119 @@ func streamSlice[T any](data []T) chan T {
 	}()
 	return c
 }
+
+// branchHeartbeats alternates between two branches of one project, one heartbeat per minute.
+func (suite *DurationServiceTestSuite) branchHeartbeats() []*models.Heartbeat {
+	at := func(minutes int) models.CustomTime {
+		return models.CustomTime(suite.TestStartTime.Add(time.Duration(minutes) * time.Minute))
+	}
+	heartbeat := func(minutes int, branch, entity string) *models.Heartbeat {
+		return &models.Heartbeat{
+			ID:       rand.Uint64(),
+			UserID:   TestUserId,
+			Project:  TestProject1,
+			Language: TestLanguageGo,
+			Editor:   TestEditorGoland,
+			Branch:   branch,
+			Entity:   entity,
+			Time:     at(minutes),
+		}
+	}
+	return []*models.Heartbeat{
+		heartbeat(0, TestBranchMaster, TestEntity1), // master 0:00 - 2:00
+		heartbeat(1, TestBranchMaster, TestEntity2),
+		heartbeat(2, TestBranchDev, TestEntity2), // dev 2:00 - 5:00
+		heartbeat(3, TestBranchDev, TestEntity2),
+		heartbeat(4, TestBranchDev, TestEntity2),
+		heartbeat(5, TestBranchMaster, TestEntity1), // master 5:00 - 6:00
+		heartbeat(6, TestBranchMaster, TestEntity1),
+	}
+}
+
+// A project filter takes the live path (project details). A branch filter next to it
+// must still drop the other branches.
+func (suite *DurationServiceTestSuite) TestDurationService_Get_ProjectAndBranchFilter_Live() {
+	sut := NewDurationService(suite.DurationRepository, suite.HeartbeatService, suite.UserService, suite.LanguageMappingService)
+
+	from, to := suite.TestStartTime.Add(-1*time.Hour), suite.TestStartTime.Add(1*time.Hour)
+	suite.HeartbeatService.On("StreamAllWithinExcludingHeartbeats", from, to, suite.TestUser, models.ExcludeFromDurations).Return(streamSlice(suite.branchHeartbeats()), nil)
+
+	filters := models.NewFiltersWith(models.SummaryProject, TestProject1).With(models.SummaryBranch, TestBranchMaster)
+	durations, err := sut.Get(from, to, suite.TestUser, filters, nil, false)
+
+	assert.NoError(suite.T(), err)
+	assert.NotEmpty(suite.T(), durations)
+	for _, d := range durations {
+		assert.Equal(suite.T(), TestBranchMaster, d.Branch)
+	}
+	assert.Equal(suite.T(), 3*time.Minute, sumDurations(durations))
+	suite.DurationRepository.AssertNotCalled(suite.T(), "GetAllWithinByFilters", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+// Without a project filter, a branch filter is answered from the stored durations,
+// which are split by branch already. The repository receives the branch as a column filter.
+func (suite *DurationServiceTestSuite) TestDurationService_Get_BranchFilter_Cached() {
+	sut := NewDurationService(suite.DurationRepository, suite.HeartbeatService, suite.UserService, suite.LanguageMappingService)
+
+	from, to := suite.TestStartTime.Add(-1*time.Hour), suite.TestStartTime.Add(1*time.Hour)
+	cached := []*models.Duration{
+		{UserID: TestUserId, Project: TestProject1, Branch: TestBranchMaster, Time: models.CustomTime(suite.TestStartTime), Duration: 2 * time.Minute},
+		{UserID: TestUserId, Project: TestProject1, Branch: TestBranchMaster, Time: models.CustomTime(suite.TestStartTime.Add(5 * time.Minute)), Duration: time.Minute},
+	}
+	latest := &models.Duration{UserID: TestUserId, Time: models.CustomTime(to), Duration: time.Minute}
+
+	suite.DurationRepository.On("GetAllWithinByFilters", from, to, suite.TestUser, map[string][]string{"branch": {TestBranchMaster}}).Return(cached, nil).Once()
+	suite.DurationRepository.On("GetLatestByUser", suite.TestUser).Return(latest, nil).Once()
+
+	durations, err := sut.Get(from, to, suite.TestUser, models.NewFiltersWith(models.SummaryBranch, TestBranchMaster), nil, false)
+
+	assert.NoError(suite.T(), err)
+	assert.Len(suite.T(), durations, 2)
+	assert.Equal(suite.T(), 3*time.Minute, sumDurations(durations))
+	suite.HeartbeatService.AssertNotCalled(suite.T(), "StreamAllWithinExcludingHeartbeats", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+// Stored durations keep only the most prominent file of each duration, so they cannot
+// answer a file filter. A file filter computes durations live, split per file, which
+// gives the same file times as the project details view.
+func (suite *DurationServiceTestSuite) TestDurationService_Get_EntityFilter_ComputesLivePerFile() {
+	sut := NewDurationService(suite.DurationRepository, suite.HeartbeatService, suite.UserService, suite.LanguageMappingService)
+
+	from, to := suite.TestStartTime.Add(-1*time.Hour), suite.TestStartTime.Add(1*time.Hour)
+	suite.HeartbeatService.On("StreamAllWithinExcludingHeartbeats", from, to, suite.TestUser, models.ExcludeFromDurations).Return(streamSlice(suite.branchHeartbeats()), nil)
+	// the stored duration claims the whole first stretch for file 1
+	suite.DurationRepository.On("GetAllWithinByFilters", mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return([]*models.Duration{
+		{UserID: TestUserId, Project: TestProject1, Entity: TestEntity1, Time: models.CustomTime(suite.TestStartTime), Duration: 6 * time.Minute},
+	}, nil).Maybe()
+	suite.DurationRepository.On("GetLatestByUser", suite.TestUser).Return(&models.Duration{Time: models.CustomTime(to)}, nil).Maybe()
+
+	durations, err := sut.Get(from, to, suite.TestUser, models.NewFiltersWith(models.SummaryEntity, TestEntity1), nil, false)
+
+	assert.NoError(suite.T(), err)
+	for _, d := range durations {
+		assert.Equal(suite.T(), TestEntity1, d.Entity)
+	}
+	// file 1: 0:00 - 1:00 and 5:00 - 6:00
+	assert.Equal(suite.T(), 2*time.Minute, sumDurations(durations))
+	suite.DurationRepository.AssertNotCalled(suite.T(), "GetAllWithinByFilters", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+// Without branch or file filters, project details are unchanged: all branches count.
+func (suite *DurationServiceTestSuite) TestDurationService_Get_ProjectFilter_CountsAllBranches() {
+	sut := NewDurationService(suite.DurationRepository, suite.HeartbeatService, suite.UserService, suite.LanguageMappingService)
+
+	from, to := suite.TestStartTime.Add(-1*time.Hour), suite.TestStartTime.Add(1*time.Hour)
+	suite.HeartbeatService.On("StreamAllWithinExcludingHeartbeats", from, to, suite.TestUser, models.ExcludeFromDurations).Return(streamSlice(suite.branchHeartbeats()), nil)
+
+	durations, err := sut.Get(from, to, suite.TestUser, models.NewFiltersWith(models.SummaryProject, TestProject1), nil, false)
+
+	assert.NoError(suite.T(), err)
+	assert.Equal(suite.T(), 6*time.Minute, sumDurations(durations))
+}
+
+func sumDurations(durations models.Durations) (total time.Duration) {
+	for _, d := range durations {
+		total += d.Duration
+	}
+	return total
+}

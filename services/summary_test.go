@@ -1029,3 +1029,62 @@ func assertNumAllItems(t *testing.T, expected int, summary *models.Summary, exce
 		assert.Len(t, summary.Machines, expected)
 	}
 }
+
+// Stored summaries carry no branches or files. A branch total (SelectFilteredOnly, as
+// the all-time endpoint asks for it) must be computed from durations, not read from
+// stored summaries, or it comes out as zero.
+func (suite *SummaryServiceTestSuite) TestSummaryService_Retrieve_BranchTotalIsComputed() {
+	sut := NewSummaryService(suite.SummaryRepository, suite.HeartbeatService, suite.DurationService, suite.AliasService, suite.ProjectLabelService)
+
+	from, to := suite.TestStartTime, suite.TestStartTime.Add(1*time.Hour)
+	filters := models.NewFiltersWith(models.SummaryBranch, TestBranchMaster).WithSelectFilteredOnly()
+	masterOnly := models.Durations{suite.TestDurations[0], suite.TestDurations[1]} // 150s + 20s
+
+	suite.DurationService.On("Get", from, to, suite.TestUser, filters, mock.Anything, false).Return(masterOnly, nil)
+	suite.SummaryRepository.On("GetByUserWithin", suite.TestUser, from, to).Return([]*models.Summary{{
+		UserID:   TestUserId,
+		FromTime: models.CustomTime(from),
+		ToTime:   models.CustomTime(to),
+		Projects: []*models.SummaryItem{{Type: models.SummaryProject, Key: TestProject1, Total: 185}},
+	}}, nil).Maybe()
+
+	result, err := sut.Retrieve(from, to, suite.TestUser, filters, nil)
+
+	assert.NoError(suite.T(), err)
+	assert.Equal(suite.T(), 170*time.Second, result.TotalTimeBy(models.SummaryBranch))
+	assert.Equal(suite.T(), 170*time.Second, result.TotalTimeByKey(models.SummaryBranch, TestBranchMaster))
+	suite.SummaryRepository.AssertNotCalled(suite.T(), "GetByUserWithin", mock.Anything, mock.Anything, mock.Anything)
+}
+
+// The same holds for a file total.
+func (suite *SummaryServiceTestSuite) TestSummaryService_Retrieve_EntityTotalIsComputed() {
+	sut := NewSummaryService(suite.SummaryRepository, suite.HeartbeatService, suite.DurationService, suite.AliasService, suite.ProjectLabelService)
+
+	from, to := suite.TestStartTime, suite.TestStartTime.Add(1*time.Hour)
+	filters := models.NewFiltersWith(models.SummaryEntity, TestEntity1).WithSelectFilteredOnly()
+
+	suite.DurationService.On("Get", from, to, suite.TestUser, filters, mock.Anything, false).Return(filterDurations(from, to, suite.TestDurations), nil)
+	suite.SummaryRepository.On("GetByUserWithin", suite.TestUser, from, to).Return([]*models.Summary{}, nil).Maybe()
+
+	result, err := sut.Retrieve(from, to, suite.TestUser, filters, nil)
+
+	assert.NoError(suite.T(), err)
+	assert.Equal(suite.T(), 185*time.Second, result.TotalTimeByKey(models.SummaryEntity, TestEntity1))
+	suite.SummaryRepository.AssertNotCalled(suite.T(), "GetByUserWithin", mock.Anything, mock.Anything, mock.Anything)
+}
+
+// Summaries without branch or file filters keep their shape: no branch or file breakdown.
+func (suite *SummaryServiceTestSuite) TestSummaryService_Summarize_NoBranchBreakdownWithoutFilter() {
+	sut := NewSummaryService(suite.SummaryRepository, suite.HeartbeatService, suite.DurationService, suite.AliasService, suite.ProjectLabelService)
+
+	from, to := suite.TestStartTime, suite.TestStartTime.Add(1*time.Hour)
+	filters := models.NewFiltersWith(models.SummaryLanguage, TestLanguageGo)
+	suite.DurationService.On("Get", from, to, suite.TestUser, filters, mock.Anything, false).Return(filterDurations(from, to, suite.TestDurations), nil)
+
+	result, err := sut.Summarize(from, to, suite.TestUser, filters, nil)
+
+	assert.NoError(suite.T(), err)
+	assert.Empty(suite.T(), result.Branches)
+	assert.Empty(suite.T(), result.Entities)
+	assert.Equal(suite.T(), 185*time.Second, result.TotalTimeBy(models.SummaryProject))
+}

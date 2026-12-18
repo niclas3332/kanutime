@@ -95,11 +95,15 @@ func (srv *DurationService) Get(from, to time.Time, user *models.User, filters *
 	// while durations themselves store the interval (aka. heartbeats timeout) they were computed for, we currently don't support actually storing durations at different intervals
 	// if an interval different from the user's preference is requested, recompute durations live from heartbeats and skip cache
 	effectiveTimeout := getEffectiveTimeout(user, customTimeout)
-	skipCache = skipCache || effectiveTimeout != user.HeartbeatsTimeout() || filters.IsProjectDetails() // related: https://github.com/muety/wakapi/issues/876
+	// Durations split per file are needed for project details and for a file filter.
+	// Persisted durations are not split per file: each keeps only its most prominent file,
+	// so filtering them by file would credit whole stretches to one file and drop the rest.
+	includeEntities := filters.IsProjectDetails() || (filters != nil && filters.Entity.Exists())
+	skipCache = skipCache || effectiveTimeout != user.HeartbeatsTimeout() || includeEntities // related: https://github.com/muety/wakapi/issues/876
 
 	// recompute live
 	if skipCache {
-		durations, err = srv.getLive(from, to, user, effectiveTimeout, filters.IsProjectDetails())
+		durations, err = srv.getLive(from, to, user, effectiveTimeout, includeEntities)
 		if err != nil {
 			return nil, err
 		}
@@ -136,7 +140,7 @@ func (srv *DurationService) Get(from, to time.Time, user *models.User, filters *
 	}
 
 	if needLive && (missingFrom.IsZero() || missingFrom.Before(to)) {
-		missing, err := srv.getLive(missingFrom, to, user, effectiveTimeout, filters.IsProjectDetails())
+		missing, err := srv.getLive(missingFrom, to, user, effectiveTimeout, includeEntities)
 		if err != nil {
 			return nil, err
 		}
